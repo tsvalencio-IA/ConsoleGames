@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR" data-otthi-build="705.28.30-aviacao-presenca-unificada" data-otthi-revision="72c84d2063641ce2">
+<html lang="pt-BR" data-otthi-build="705.28.55-recuperacao-oficial" data-otthi-revision="e55f2cae10b799c8">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
@@ -12,11 +12,11 @@
   <link rel="manifest" href="../../arcade/manifest.webmanifest" />
   <link rel="icon" href="./icons/favicon.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192-v2.png" />
-  <link rel="stylesheet" href="./style.css?v=70663&release=world-20261028-3" />
+  <link rel="stylesheet" href="./style.css?v=70678&release=world-20261028-3" />
   <script src="./game-audio.js?v=20261023-3"></script>
   <script src="./recorded-audio.js?v=20261029-continuity5" data-civilian="true"></script>
-  <script src="./assets/js/vehicles/engine-sound.js?v=70663"></script>
-<script src="./assets/vendor/three-r128.min.js?v=70663"></script>
+  <script src="./assets/js/vehicles/engine-sound.js?v=70678"></script>
+<script src="./assets/vendor/three-r128.min.js?v=70678"></script>
   <script src="./assets/vendor/GLTFLoader-r128.js?v=world1"></script>
   <script src="./assets/vendor/DRACOLoader-r128.js?v=fleet1"></script>
   <script>
@@ -41,7 +41,7 @@
       return window.__mvPromise;
     };
   </script>
-<link rel="stylesheet" href="./console-world.css"><link rel="stylesheet" href="./studio-world.css"></head>
+<link rel="stylesheet" href="./console-world.css"><link rel="stylesheet" href="./studio-world.css"><script src="../../arcade/canonical-navigation.js?v=20261120" data-console-canonical="1"></script></head>
 <body>
   <div id="app" class="app">
     <section id="lobby" class="screen lobby active" aria-label="Menu principal">
@@ -57,7 +57,7 @@
 
       <main class="lobby-layout">
         <section class="panel hero-panel">
-          <div id="viewerShell" class="viewer-shell">
+          <div id="viewerShell" class="viewer-shell" hidden>
             <div id="viewerPlaceholder" class="viewer-placeholder">
               <div class="viewer-placeholder-mark" aria-hidden="true">🔥</div>
               <strong>Otthos em 3D</strong>
@@ -70,11 +70,10 @@
           </div>
           <div class="hero-copy">
             <span class="badge">MUNDO ABERTO</span>
-            <h2>Vila do Sol</h2>
-            <p>Explore, aprenda e jogue com seus amigos.</p>
+            <h2>São José do Rio Preto</h2>
             <div class="hero-actions">
-              <button id="playBtn" class="btn primary xl" type="button">▶ JOGAR</button>
-              <button id="continueBtn" class="btn xl" type="button">CONTINUAR</button>
+              <button id="playBtn" class="btn primary xl" type="button">▶ JOGAR EM RIO PRETO</button>
+              <button id="soloBtn" class="btn xl solo-light-btn" type="button">▶ JOGAR LEVE (TESTE)</button>
             </div>
           </div>
         </section>
@@ -91,14 +90,14 @@
           </div>
           <div class="menu-grid">
             <button id="installBtn" class="menu-tile install app-install-tile" type="button"><img src="./icons/icon-192-v2.png" alt="" aria-hidden="true"><span><strong>Instalar console</strong><small>Um aplicativo para todos os jogos</small></span></button>
-            <button id="arBtn" class="menu-tile" type="button"><b>📱</b><span>3D / AR</span></button>
+            <button id="arBtn" class="menu-tile" hidden type="button"><b>📱</b><span>3D / AR</span></button>
             <button id="quizBtn" class="menu-tile academy-tile" type="button"><b>🎓</b><span>Academia</span><small>Matemática • Português • Inglês</small></button>
             <button id="learningPathBtn" class="menu-tile learning-path-tile" type="button"><b>🧠</b><span>Trilha adaptativa</span><small>Aprende com os acertos e erros</small></button>
             <button id="neighborhoodBtn" class="menu-tile neighborhood-tile" type="button"><b>🏘️</b><span>Bairros online</span><small>Casas e amigos por região</small></button>
             <button id="collectionBtn" class="menu-tile" type="button"><b>🏅</b><span>Coleção</span></button>
             <button id="avatarBtn" class="menu-tile" type="button"><b>👕</b><span>Personagem</span></button>
             <button id="accountBtn" class="menu-tile account-tile" type="button"><b>🔐</b><span>Minha conta</span><small>Salvar em outros aparelhos</small></button>
-            <button id="moldsBtn" class="menu-tile" type="button"><b>🧩</b><span>Moldes 3D</span></button>
+            <button id="moldsBtn" class="menu-tile" hidden type="button"><b>🧩</b><span>Moldes 3D</span></button>
             <button id="howBtn" class="menu-tile" type="button"><b>❓</b><span>Ajuda</span></button>
             <button id="settingsBtn" class="menu-tile" type="button"><b>⚙</b><span>Config.</span></button>
           </div>
@@ -147,12 +146,12 @@
         <button id="onlineBtn" type="button">🌐<span>Online</span></button>
         <button id="newsQuickBtn" type="button">📰<span>Notícias</span></button>
         <button id="neighborhoodQuickBtn" type="button">🏘️<span>Bairros</span></button>
-        <button id="gameSettingsBtn" type="button">⚙<span>Menu</span></button>
+        <button id="gameSettingsBtn" type="button">⚙<span>Ajustes</span></button>
       </nav>
 
       <button id="miniNav" class="mini-nav" type="button" aria-label="Abrir mapa e navegação">
         <canvas id="miniMapCanvas" width="220" height="138"></canvas>
-        <span class="mini-nav-copy"><b id="miniNavName">Mapa da Vila</b><small id="miniNavDistance">Toque para escolher um destino</small></span>
+        <span class="mini-nav-copy"><b id="miniNavName">Mapa de Rio Preto</b><small id="miniNavDistance">Toque para escolher um destino</small></span>
         <i id="miniNavArrow">▲</i>
       </button>
 
@@ -210,22 +209,22 @@
 
   </div>
 
-  <script src="./assets/js/core/runtime-config.js?v=70663&release=world-20261028-3"></script>
-  <script src="./assets/js/core/safe-pointer.js?v=70663"></script>
-  <script src="./assets/js/core/viewport-manager.js?v=70663"></script>
-  <script src="./assets/js/save-db.js?v=70663"></script>
-  <script src="./firebase-config.js?v=70663"></script>
-  <script src="./assets/js/game-account.js?v=70663"></script>
-  <script type="module" src="./assets/js/multiplayer-rtdb.js?v=70663"></script>
+  <script src="./assets/js/core/runtime-config.js?v=70678&release=world-20261028-3"></script>
+  <script src="./assets/js/core/safe-pointer.js?v=70678"></script>
+  <script src="./assets/js/core/viewport-manager.js?v=70678"></script>
+  <script src="./assets/js/save-db.js?v=70678"></script>
+  <script src="./firebase-config.js?v=70678"></script>
+  <script src="./assets/js/game-account.js?v=70678"></script>
+  <script type="module" src="./assets/js/multiplayer-rtdb.js?v=70678"></script>
   <script src="./family-mascots.js"></script>
-  <script src="./assets/js/world-venue-trip.js?v=70663"></script>
+  <script src="./assets/js/world-venue-trip.js?v=70678"></script>
   <script src="./assets/js/ui/account-access.js?v=20261024-head1"></script>
-  <script src="./assets/js/world/civil-mission-core.js?v=70663"></script>
-  <script src="./app.js?v=70663&release=world-20261028-3"></script>
-  <script src="./assets/js/ui/shared-modal.js?v=70663"></script>
-  <script src="./assets/js/core/performance-guardian.js?v=70663"></script>
-  <script src="./assets/js/multiplayer/room-manager.js?v=70663"></script>
-  <script src="./assets/js/education/adaptive-learning.js?v=70663"></script>
-  <script src="./assets/js/safety/child-safety.js?v=70663"></script>
-<script>window.CONSOLE_WORLD="otthi";</script><script src="./console-world.js"></script><script src="./studio-world.js"></script><script src="../../arcade/canonical-navigation.js" data-console-canonical="1"></script></body>
+  <script src="./assets/js/world/civil-mission-core.js?v=70678"></script>
+  <script src="./app.js?v=70678&release=world-20261028-3"></script>
+  <script src="./assets/js/ui/shared-modal.js?v=70678"></script>
+  <script src="./assets/js/core/performance-guardian.js?v=70678"></script>
+  <script src="./assets/js/multiplayer/room-manager.js?v=70678"></script>
+  <script src="./assets/js/education/adaptive-learning.js?v=70678"></script>
+  <script src="./assets/js/safety/child-safety.js?v=70678"></script>
+<script>window.CONSOLE_WORLD="otthi";</script><script src="./console-world.js"></script><script src="./studio-world.js"></script></body>
 </html>

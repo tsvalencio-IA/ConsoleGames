@@ -1,6 +1,6 @@
 {
   "version": 705,
-  "build": "705.28.30-aviacao-presenca-unificada",
+  "build": "705.28.55-recuperacao-oficial",
   "name": "OTTHI World",
   "sourceArchitecture": "modular-source-with-generated-runtime-bundle",
   "runtimeBundle": "app.js",
@@ -42,6 +42,21 @@
     }
   },
   "changes": [
+    "R28.49: três lagos físicos separados, pista superior e corrida original Represa/Damha com seis checkpoints e chave histórica de recordes, rampas livres do guarda-corpo, auditoria de 10 lotes pessoais e todos os setores ativos.",
+    "R28.48: rampas da ponte com superfície física contínua, pista de corrida sinalizada na Represa, vendedores de coco e milho, acesso Damha, piscinas realmente exteriores e retirada dos prédios urbanos de cenário da neve no mapa Rio Preto.",
+    "R28.47: loja de móveis integrada ao catálogo e entrega por imóvel, interiores regionais carregados somente na entrada, identidade de serviços públicos, verificação de pisos e compras no cenário real.",
+    "R28.46: fundações e pisos físicos elevados, recorte de paredes por câmera sem clipping global, acabamento e decoração na altura correta, atividades domésticas animadas, NPCs urbanos com silhueta e roupas articuladas, testes reais de piso e praça de alimentação.",
+    "R28.45: acabamento de ambientes por finalidade, cozinha e banheiro modelados, praça de alimentação no shopping com pedido e consumo, ferragens e materiais com estoque visual e atendimento próprios, objetivos de vida ligados ao progresso existente.",
+    "R28.44: materiais por endereço com preservação de estoque antigo, seleção de apartamento persistente, acabamento individual e teste de entrada/compra/saída dos chalés.",
+    "R28.43: chalés existentes de Campos do Jordão com propriedade e interiores, atendentes de mercados e recepções, fachadas internas de lojas e atualização de NPCs nos interiores regionais.",
+    "R28.42: prioriza desvios de segurança dos NPCs, amplia modelos urbanos diferenciados e corrige a grade de atalhos mobile; validação integral pendente.",
+    "R28.37: Vila OT e Rio Preto com entradas próprias, acesso pela porta e embarque pelo cais.",
+    "R28.36: malha cartográfica de Rio Preto em mapa independente, Mercadão acessível, Canecão com mesa e cadeira e posto com abastecimento físico, frota da garagem e NPCs com carros do catálogo, natação e quatro embarcações na Represa.",
+    "R28.35: centro inspirado em Rio Preto, atividades nos pontos, moradores, corredores, fauna e trânsito local. O campo existente vira o Teixeirão com arquibancadas vermelhas e placar da partida.",
+    "R28.34: acesso direto à Represa e ao Complexo Swift pelo botão Jogar em Rio Preto no menu inicial.",
+    "R28.33: 42 pontos em 11 setores, corrida de rua na Represa, pistas Mirassol e Cedral no Kart Legends e novos acessórios da família.",
+    "R28.32: avenidas e bairros inspirados em Rio Preto, dois circuitos regionais do jogo, roteiro urbano e guarda-roupa dos personagens.",
+    "R28.31: liga os oito jogos à mesma cópia do console, corrige a pista e o cenário da neve e restaura a foto durante o voo de balão.",
     "R28.30: Academia de Aviação conectada ao hangar existente, novas missões e operações de voo, correção de presença multiplayer no celular e atualização do console PWA sem alterar IDs, progresso ou controles aprovados.",
     "R28.29: preparação da câmera e recursos antes da partida, recuperação limitada do relógio da simulação e dos motoristas, rotas físicas do socorro com contingência separada e correções de controle/disputa no WAR/Kart.",
     "R28.28: mãos vazias persistentes sem perder ferramentas; menu de exploração reúne atalhos, câmera e habilidades, mantendo controles contextuais e opção de tela completa.",
@@ -217,7 +232,7 @@
   ],
   "validation": {
     "structuralApproved": true,
-    "allLocalTestsApproved": true,
+    "allLocalTestsApproved": false,
     "staticWorldAuditApproved": true,
     "runtimeWorldAuditAvailable": true,
     "browserSmokeApproved": false,
@@ -302,8 +317,8 @@
     "Firebase, regras, contas e multiplayer permanecem preservados."
   ],
   "hotfix": "705.7",
-  "assetVersion": 70663,
-  "revisionLabel": "Mundo civil, vizinhanças, teleférico e dois elevadores",
+  "assetVersion": 70678,
+  "revisionLabel": "Rio Preto no mundo original, com Represa e clima",
   "consolidationBase": {
     "repository": "tsvalencio-IA/OTTHI-World",
     "branch": "main",

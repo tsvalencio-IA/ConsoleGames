@@ -1,41 +1,46 @@
 {
   "version": 705,
-  "build": "705.28.30-aviacao-presenca-unificada",
+  "build": "705.28.55-recuperacao-oficial",
   "javascript": [
     {
       "file": "src/modules/00-runtime-foundation.js",
       "startLine": 4,
       "endLine": 49,
       "description": "Runtime, utilitários, versão, storage e chaves de migração",
-      "sha256Body": "93189953f7643f1ac322572ecb19d80990c69fee04729ef866affcda2c795f93"
+      "sha256Body": "9d46f3256a9d181a7c49c58ba4f5ef5374438a99ecd674c80132ca3be78ebb52"
     },
     {
       "file": "src/modules/00a-visual-foundation-avatar-v2.js",
       "startLine": 51,
       "endLine": 367,
       "description": "Registro central de assets, LOD gerenciado, orçamento visual e esquema de avatar V2",
-      "sha256Body": "9f5fa5af79b49cc734e6cead4eabda02a9cc76cab0ec388962ccae98ec4b24c0"
+      "sha256Body": "c138704481a3c26d5f6cbdb98d3cc67b808e21f4f21e874d0aee3ed87a80c7b2"
+    },
+    {
+      "file": "src/modules/81-rio-wardrobe.js",
+      "description": "Guarda-roupa intercambiável e prévia dos personagens",
+      "sha256Body": "54b1e5e75db77727dc969d865413f84f48bf549786cb42aa9298a1013a2f1978"
     },
     {
       "file": "src/modules/01-build-persistence.js",
       "startLine": 369,
       "endLine": 488,
       "description": "Normalização, merge, tombstones e persistência das construções",
-      "sha256Body": "04a5208169f0cf621dc992a454678636d40bd2893b769db33862f4b949736d61"
+      "sha256Body": "9d52c311a8ff4f5389d930544fc69d13a67227bfad1c0cfa9f1415165b5e55b4"
     },
     {
       "file": "src/modules/02-state-save-cloud-account.js",
       "startLine": 490,
       "endLine": 756,
       "description": "Estado, save local, IndexedDB, nuvem e conta",
-      "sha256Body": "f244d4c371d9e3694987c49c563465e1d892634cfa9d9e5969ccbacd5cf97d85"
+      "sha256Body": "12e38dac4fd64de5d4e04126eb0ca0703e914503bcf5b03c29273fcb06b8a06b"
     },
     {
       "file": "src/modules/03-ui-modal-install-pwa.js",
       "startLine": 758,
       "endLine": 1041,
       "description": "Economia, flags, telas, modais, feedback, instalação e PWA",
-      "sha256Body": "b65e822c996ab9ca81efeabb973f5082f2c8aa0513b264dc5e2c3eeda3f31fdf"
+      "sha256Body": "56bc69bef7c9f6b4572eaea5e31642e77898bc9c2d6acb987ff4d355c3db9de9"
     },
     {
       "file": "src/modules/04-education-daily-quiz.js",
@@ -52,11 +57,30 @@
       "sha256Body": "bdee4b8f0a7bfbc015cbae344bb20def61842b1d2bcd3058ccfcc7c4e8b88bba"
     },
     {
+      "file": "src/modules/78-rio-preto-layout.js",
+      "description": "Ruas, lotes e pontos configuráveis de Rio Preto",
+      "sha256Body": "a3fee609bf40e57a33c133ee77f52429813d24819c3d52afe0c431f6540a6965"
+    },
+    {
+      "file": "src/modules/80-rio-regional-circuits.js",
+      "description": "Traçados, instalações e atividades regionais de Mirassol e Cedral",
+      "sha256Body": "bc90ece7bec316fd4322abce743c9247eb374bbb18d7f73585be39919ff40199"
+    },
+    {
+      "file": "src/modules/83-rio-v51-layout.js",
+      "sha256Body": "9a29b7fd9df7ef2b517d8ee0a1474112145afac72373f3bde25bf9fb2ae69b16"
+    },
+    {
+      "file": "src/modules/78a-rio-compact-layout.js",
+      "description": "Lotes, ruas e referências de Rio Preto no terreno original",
+      "sha256Body": "2b8b6f6adff845767b60fcb547dfe0022a0994cabf145308c3d2cc6320cfb32c"
+    },
+    {
       "file": "src/modules/05a-world-layout-v704.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Fonte central de verdade do layout mundial V704",
-      "sha256Body": "0c01a192aad0dfa67619fcd8dda4d3a7e0d36a379ed2d5009aee3a3111b4e636"
+      "sha256Body": "ffc355116d98ae2e1a0a5f0a835db21c42bc298b75d5d0eabbeb8ffca4c64d5f"
     },
     {
       "file": "src/modules/06-missions-profile-hud-inventory-tools.js",
@@ -70,28 +94,28 @@
       "startLine": 1456,
       "endLine": 1604,
       "description": "Rotas, trânsito, grafo, GPS e minimapa",
-      "sha256Body": "b89c1364a18474ea881d4f9967c8beb85042cc3499f05f6c35136f3e03571d5d"
+      "sha256Body": "9c18af84feb22758303dd5fe1417149a211391d28b13d208be3a92e47a87f090"
     },
     {
       "file": "src/modules/08-map-parent-settings.js",
       "startLine": 1606,
       "endLine": 1806,
       "description": "Mapa, marcadores, waypoint, reset, ferramentas parentais e configurações",
-      "sha256Body": "13bce1899878c541b5056e9b347b1bcd28c9883326b4130d718bc4828344fc73"
+      "sha256Body": "6ab36be6466c1574362bec71d2205d8aa77a850c305903cf2dcbfe7756326928"
     },
     {
       "file": "src/modules/08a-world-atlas.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Atlas geográfico e GPS",
-      "sha256Body": "18be50bb208d8814f883ecaea1d0ce30083b1c87bd70b3eca2f5078f2a6d54f3"
+      "sha256Body": "ba9cd148194f84bee7c6e0f854aa498df90ce4ae24984dc7bfcd36df75c87e16"
     },
     {
       "file": "src/modules/09-responsive-ar-quality-diagnostics.js",
       "startLine": 1808,
       "endLine": 2074,
       "description": "Responsividade, AR, modos, qualidade, LOD e diagnóstico",
-      "sha256Body": "2052e442b631d70bcda759f90c186e6da66a734e3c8bf042785755677896a001"
+      "sha256Body": "a6ea569ce3d985f9d33ca8bf76b35720702a07b2ed0f221e30e84efb9441735d"
     },
     {
       "file": "src/modules/10-player-skills.js",
@@ -105,91 +129,91 @@
       "startLine": 2145,
       "endLine": 2512,
       "description": "Texturas, materiais, geometria, personagem e avatar 3D",
-      "sha256Body": "d53e970c172953994d022ae6ead2578a42ca629bd2e1a14541f32d74e114fbee"
+      "sha256Body": "9738db89c1b83e466523b3752a702ee3f50e8e839491aaadc9a6c555d0491a50"
     },
     {
       "file": "src/modules/12-world-resources-nature.js",
       "startLine": 2514,
       "endLine": 2741,
       "description": "Interações do mundo, árvores, rochas, mina, poço, ruas, água e móveis",
-      "sha256Body": "604283cbc1fad16173895f5232608639f4eb2e797d470f7fbb913d157c3a0bdf"
+      "sha256Body": "6f0b36804f3b48b221f1e52ab11ebe13df7664f9f99b978dfbc8ac979a7e30f0"
     },
     {
       "file": "src/modules/13-houses-npcs-vehicles-base.js",
       "startLine": 2743,
       "endLine": 2991,
       "description": "Casas, interiores, NPCs, inimigos, cristais, veículos e academia",
-      "sha256Body": "16cb488d55a8b3c2ffa44cd62f3441dd4c7e0a5b49967be0c107d96d9f7f720a"
+      "sha256Body": "1b6739f03165d209f5b3f597fbc4a70ca77e8e1c48922b91abb901afbf5b712d"
     },
     {
       "file": "src/modules/13a-sports-kart-v705.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Esportes jogáveis 3v3/2v2 e kartódromo de circuito técnico V705",
-      "sha256Body": "777fef77af56927b6a63414cf8617c4c1ec58a9c267c22bbc434ad9553343f18"
+      "sha256Body": "1d74edcb5ed3a71e86a44f67f1c7b7a70e7b6c855d6cbcb78ff425a0ed611c16"
     },
     {
       "file": "src/modules/14-world-district-decoration.js",
       "startLine": 2993,
       "endLine": 3085,
       "description": "Cogumelos, portais, praça, distrito e decoração urbana",
-      "sha256Body": "320cdc1ea78504d553c6c03a262265ffba1a70cdc57aaedfedc80e00a372598a"
+      "sha256Body": "4dbe3a0b2a343333fc05a934569d8340b3eb93a088d27005ae3c6ba6bcac7fbb"
     },
     {
       "file": "src/modules/14a-ottovias-highway-v7054.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Rodovia OTTOVIAS integrada: circuito, biomas, pedágios, Michelle e ronda guiada",
-      "sha256Body": "ae48e42381d5d38077d540db8f773731bdd44dc29155ff5464b6c878f3298afd"
+      "sha256Body": "8de30a8340bc5cb4c361b494066f2251f83ebe53d28938f9ca41b82ec324dd2a"
     },
     {
       "file": "src/modules/15-transit-bus-metro.js",
       "startLine": 3087,
       "endLine": 3308,
       "description": "Ônibus, rotas viárias, paradas, metrô e painel de transporte",
-      "sha256Body": "2a43f9554f8d0833a77635626fd131c1ed194d09d9c5386b0de2b6c5fb017b59"
+      "sha256Body": "677ef725254d2c6b53dbe6d343e4971b0706a4eeacb5cdc592884e40b61a5d36"
     },
     {
       "file": "src/modules/16-emergency-services.js",
       "startLine": 3310,
       "endLine": 3495,
       "description": "Bombeiros, incêndios, polícia, ambulância, segurança e incidentes",
-      "sha256Body": "2d5cfeaf5c941f5e920da6684fc21270e066a8d58215b2683dfc5b3b9a90a758"
+      "sha256Body": "9a9cd4aee53c296641a3f2174631f3edfefd8482f704fdf7d61fcb6497d2f35e"
     },
     {
       "file": "src/modules/17-adventures-learning-world.js",
       "startLine": 3497,
       "endLine": 3557,
       "description": "Castelo, aventuras, desafios e praça educacional",
-      "sha256Body": "920acbc3a50f2f33f4f4a4ec145f3a8e787697061c0893bbb96d746a9e7a19c7"
+      "sha256Body": "70320942805a63a1e6c4704739b5488b5ef5dc6c9b0811e891e02d2f87a2e58e"
     },
     {
       "file": "src/modules/18-water-fishing-boats.js",
       "startLine": 3559,
       "endLine": 3717,
       "description": "Água, câmera e animação da pesca, barco e física náutica",
-      "sha256Body": "3efe185c1f8674b9d9301ef33fa4acdf0c73b441c04943df17549d7ac2de2d9b"
+      "sha256Body": "cbe6a0d2f0d0da4355dc43d566384316e7835f3c1f7d910e7cf66d6f583582c6"
     },
     {
       "file": "src/modules/19-campfire-hunting-house-extensions.js",
       "startLine": 3719,
       "endLine": 3803,
       "description": "Fogueira, caça, animais e ampliações de casas",
-      "sha256Body": "acbf93200ed2398bec7e7825652b1bc670420943b40d30ebe659cd74914743ec"
+      "sha256Body": "a00b980e52ea20a1bbb134a4a6f674e82f09024a5a7de8d7f4cc9fcecc36d4b0"
     },
     {
       "file": "src/modules/20-world-build-cloud-houses.js",
       "startLine": 3805,
       "endLine": 3948,
       "description": "Construção do mundo, recursos, baús, casas em nuvem e interiores",
-      "sha256Body": "223f63f4d1159fbe902c46be0b44d4d1fa8d43bd03535c09a9f2dcb0dc1d2f01"
+      "sha256Body": "03389b5fdbe304d790428d4197dc7a11ddb2b925dc8aca8b78dfa210ba8143cb"
     },
     {
       "file": "src/modules/21-interactions-shop-social-races.js",
       "startLine": 3950,
       "endLine": 4126,
       "description": "Atividades, mercado, oficina, amizades, NPCs e corridas",
-      "sha256Body": "3b298185c3f62cffc79c6756328a0a4220e7cbd0e7ac6c810d6c161bd606ca68"
+      "sha256Body": "b5a5b79c41c3f20dbb9f30246ca655035046e75f46e3a4993d2318dc7871c5fe"
     },
     {
       "file": "src/modules/22-careers-jobs-uniforms.js",
@@ -203,7 +227,7 @@
       "startLine": 4245,
       "endLine": 4381,
       "description": "Poeira, som, efeitos, controles, direção, passageiros e ponte",
-      "sha256Body": "6099d77e73c736fc76824f23993a251690e96a2c548aa42e52b83565275f123e"
+      "sha256Body": "25609aec3bc281a59ca05c58bfa72ddf432b6c6e35d31508f5f62aae746eb3f2"
     },
     {
       "file": "src/modules/24-construction-system.js",
@@ -224,84 +248,84 @@
       "startLine": 4495,
       "endLine": 4635,
       "description": "Three.js, qualidade, viewport, resize, posição segura e colisões",
-      "sha256Body": "a96f71305e63db0aa1df453386adbff220aa7c1a7ceb56585d58e702cb0e8760"
+      "sha256Body": "e6d2e2c23559b95c8d28367c8e70c027b6c2af2f21c9179ca85d338bbda4f910"
     },
     {
       "file": "src/modules/26-input-player-physics.js",
       "startLine": 4637,
       "endLine": 4765,
       "description": "Entrada, corrida, pulo, física do jogador/veículo e animação",
-      "sha256Body": "469fbaef5bdb613e72f1c704fcc58efd45fc52ba0cf452536b65520fd90eb319"
+      "sha256Body": "48d5e98852b227970de2332b575bd713153ab9a0edf2a872a198bde929c3f6da"
     },
     {
       "file": "src/modules/27-npc-enemies-combat-camera-action.js",
       "startLine": 4767,
       "endLine": 4928,
       "description": "Sociedade NPC, inimigos, combate, câmera, contexto, ação e necessidades",
-      "sha256Body": "aa16ad8e26347d6f1d7869db035f14909fa9d4d8a7cf4ce79d0f479c43338081"
+      "sha256Body": "88f7ab36c8ed479380bddfd7bb87273835d4f45d0a7f80f1b9341e86925aeeb2"
     },
     {
       "file": "src/modules/28b-multiplayer-core-v2.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Multiplayer Core V2: movimento interpolado, autoridade, eventos e partidas autoritativas",
-      "sha256Body": "218b9405f076ffaa2b1216795d08d7988bbc2df8829667934aed0c98a65852c7"
+      "sha256Body": "cf810a95a319872276edc287def11da4620cb66f2cc3bf6b9c60b482c1769410"
     },
     {
       "file": "src/modules/28-multiplayer-social-online.js",
       "startLine": 4930,
       "endLine": 5122,
       "description": "Desafios online, social, chat, presença, fantasmas e sincronização",
-      "sha256Body": "e48165b6ef540e29e6002b98c338cf2293f16d3db9153a3fbc3f71059317a5d9"
+      "sha256Body": "12f392011a468dde321bfc776e9c5555d5eec401c7247b56ca49a7ef92b363e3"
     },
     {
       "file": "src/modules/28a-shared-world-multiplayer.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Autoridade compartilhada de NPCs e trânsito, oficina global e estado visual multiplayer",
-      "sha256Body": "7a1b46996651267af1ea4f5534c5d9502631ced6117ea4a185c4e378d8fe19d4"
+      "sha256Body": "643905b06142ada32e5594d4a1e549557a3ddec833c4f383944645a651efdfed"
     },
     {
       "file": "src/modules/29-game-loop-controls-gamepad.js",
       "startLine": 5124,
       "endLine": 5238,
       "description": "Loop principal, controles, gamepad e início do jogo",
-      "sha256Body": "0f61efff2eb120355596241c0be035ebe8f47c2f3ee18ba9bceaa7ba60e6be2f"
+      "sha256Body": "b3826fea4c27e7cea5ad77bb6ba5516c24212c067da3b658b46796ab79bd18aa"
     },
     {
       "file": "src/modules/30-pause-tests-public-api-bootstrap.js",
       "startLine": 5240,
       "endLine": 5422,
       "description": "Pausa, testes de veículo, API pública de auditoria e bootstrap final",
-      "sha256Body": "f68223d1bd0c495911ac34e63518ff518a8077a70ab9406e6e2c23deb6a499fd"
+      "sha256Body": "fc653ce2ab091ba2e66fc4a3a136f804870611775cd670a1312e9bdf49bb3e7f"
     },
     {
       "file": "src/modules/31-neighborhood-world-controller.js",
       "startLine": 5424,
       "endLine": 5451,
       "description": "Bairros reais, limite de vagas, transição, casas e mapa V644",
-      "sha256Body": "95a86af16f543634a06dc45be5ec121f7531b567e750ff0195b8795268969ce9"
+      "sha256Body": "dd302a7fcbdeb71bebb11427b716a5bc21b0019eeae39618ee696ffaa0fcefd9"
     },
     {
       "file": "src/modules/33-otthi-world-professional-core.js",
       "startLine": 5680,
       "endLine": 5801,
       "description": "Fundação OTTHI World, PBR local, diagnóstico e painel das cinco etapas",
-      "sha256Body": "b616cc1c9e6e8b87170756e2fadec7b8b890e2142914ed82bf663349f601a0d0"
+      "sha256Body": "e38563aaa92c57a2e0de899aab65b5b38315bacc5d7e449d5e19d2176b6721ce"
     },
     {
       "file": "src/modules/34-avatar-studio-professional-v3.js",
       "startLine": 5803,
       "endLine": 5897,
       "description": "Avatar modular V3 sobre o rig procedural preservado",
-      "sha256Body": "378cb21c33f2bfee6751baaf8d716fa93faf72bb2f466534ddcee90024100bb6"
+      "sha256Body": "941af9507fa596b31a88369d6020f52f3302217fc21fc64b9a8e8778c8e8bb64"
     },
     {
       "file": "src/modules/35-world-render-pbr-environment.js",
       "startLine": 5899,
       "endLine": 5956,
       "description": "Mundo profissional, materiais PBR, vegetação, atmosfera e detalhes",
-      "sha256Body": "9738993dc27cc6b48be41fb05e2e5e036a1495559a8b02470ec3b3fbe0c25e68"
+      "sha256Body": "6c26e29dee438739fcce37cdc4aa525644d44ae7e37d21ad9629cddbf1d6ac16"
     },
     {
       "file": "assets/js/vehicles/brazilian-imports.js",
@@ -322,14 +346,14 @@
       "startLine": 5958,
       "endLine": 6056,
       "description": "Construção modular, oficina e veículos montáveis",
-      "sha256Body": "72b23134924b3498603f6ed2d2d8bdec02d61301fe64fbd320b5f13c84c5ac3b"
+      "sha256Body": "9be083dc8c030544f49fcc23a8cb4bc9f58c2309913c098f442e298bbe7d2957"
     },
     {
       "file": "src/modules/36a-vehicle-damage-repair-v704.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Dano, quebra, reboque e reparo real de veículos V704",
-      "sha256Body": "7458e46817abffe34fcc2043391ee370b759b2a441beceab7c2557540b5bcea3"
+      "sha256Body": "2f4af0ef08047f3375ff1e117c504f44980d9acc99012ae8f1868f45df201f60"
     },
     {
       "file": "src/modules/37-hero-platform-gameplay.js",
@@ -343,42 +367,42 @@
       "startLine": 6124,
       "endLine": 6152,
       "description": "Integração, fallbacks e bootstrap das cinco etapas",
-      "sha256Body": "eca1847d9b7b50b9a03c8f3ccd5b9273c8938ac08c6e23d76f62ec417b2b6e8c"
+      "sha256Body": "cc5cb92be94897e0542a7217b968eafedd311aea1dc8a9bfc0b6b342ac058d88"
     },
     {
       "file": "src/modules/39-gm-admin-panel.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Painel GM oculto, concessões positivas, usuários e aplicação idempotente",
-      "sha256Body": "8a35871ef0e58740860fd0bff6cd3c7bc5ab19705748cd05a5c573d31c43910d"
+      "sha256Body": "adc93834bbd1c40389a0799249f0a9acde321af1e9265ac41e95c48f03c1f902"
     },
     {
       "file": "src/modules/40-world-evolution-v702.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Evolução integral V702: HUD, câmera, terreno, água, natação, fazenda, escavação e cidadãos temáticos",
-      "sha256Body": "1e9d2a9f95832e2d9a28d49c7c20892a2bf07e36c1ae230072a6e79d4fc8ec86"
+      "sha256Body": "e5142c94691c5e9f1d1ca1ef56369fa9f6ff679c674c2fd2544d7fecfac973db"
     },
     {
       "file": "src/modules/41-family-adventure.js",
       "description": "Família: personagens aprovados, aventuras no mundo e estado compartilhado",
       "startLine": 0,
       "endLine": 0,
-      "sha256Body": "9ed9a3c44d7308b541b931e6b30e474475f9ffa8888841d4e8ea2d929484119a"
+      "sha256Body": "7bc39d987933da956be9db8963879744e458ecb4fa99be083c788333e9f6ee7b"
     },
     {
       "file": "src/modules/42-ot-games-modes.js",
       "startLine": 0,
       "endLine": 0,
       "description": "OT Games: original map shared by peace, infantry and aircraft; separate combat body and save",
-      "sha256Body": "a34ad7a92b1e4143fdb071ca903f2d072a8907e86ef0de1ad8665de1e2a93e77"
+      "sha256Body": "9230523c58d479034984a1f07522045f3853378d530b2420a65471431ba08f67"
     },
     {
       "file": "src/modules/43-world-campaign.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Mundo unificado: bases reais, operações no norte e retorno físico",
-      "sha256Body": "1bd86a8711367662ff2da7999f37313fe54d736f1d56db328dfbac9654c868da"
+      "sha256Body": "8bfacc90536becb9f608a0cdde92723dd256ff40747dd56a16ad4ce612735c38"
     },
     {
       "file": "src/modules/44-world-rhythm.js",
@@ -392,14 +416,14 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Academias físicas, jogos originais e retorno ao bairro",
-      "sha256Body": "1d157d6e026f73ef86d57ae03a21d0a0cf97810380713186f68f918d10e41080"
+      "sha256Body": "816ffd437eded0be8c14841fe7d358b995220db3bb529746bfe31c75afede310"
     },
     {
       "file": "src/modules/46-world-cities-and-racers.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Cidades, autódromos e veículos GLB no mundo unificado",
-      "sha256Body": "e3e4086c7ce23733338ab1eb1022462dd30720f173f41d3864d4376eede6edf0"
+      "sha256Body": "a80c5a54a0fe243efad369b567c38b3726aa320c45d28a11d7152ae1d2aefb91"
     },
     {
       "file": "assets/js/vehicles/brazilian-details.js",
@@ -427,7 +451,7 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Modelos originais brasileiros compartilhados",
-      "sha256Body": "909c6bd27c1b0280ad2bfe740cb3bb770e6f070655995ec05c507447399bbee5"
+      "sha256Body": "2bfce11438bc1d6ebf8f072615720bd217ed8308cead4f4ffbe4107bcb8d32a9"
     },
     {
       "file": "src/modules/48-family-transport.js",
@@ -441,14 +465,14 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Frota brasileira integrada à oficina, física e multiplayer",
-      "sha256Body": "e37c7583db2d35eeeb87f6175c3b4c9bd467c6523b01c2ba9436f39b3ebc6d24"
+      "sha256Body": "04e1739a9f6408fc0a6ce2c3e46b12f396552dc410cf766e20106e0590f2369e"
     },
     {
       "file": "src/modules/50-fleet-collection.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Coleção ampliada, estacionamento de pesados, bancos e articulação",
-      "sha256Body": "73057b3060c3d24c8590c32301df58a1f1ae23cf5f4eda2d9a711d8c46df1cf2"
+      "sha256Body": "d52033180ab03b7f48cc18e721b06365eb14657f1b184d730350c653239a3a74"
     },
     {
       "file": "src/modules/47-world-vehicle-taking.js",
@@ -462,7 +486,7 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Continuidade viária e ponte da Costa sobre água preservada",
-      "sha256Body": "1c2ef05d37368bc89813cf2918f6d91fe173a19fc6f0679c6d6c84616ef29118"
+      "sha256Body": "cc61889690ebebc352dfafa7eff04b6a36e3c8e5492e652a9225252adfc0561c"
     },
     {
       "file": "src/modules/51-online-travel-party.js",
@@ -480,14 +504,14 @@
     {
       "file": "src/modules/53-neighborhood-dealerships.js",
       "description": "Concessionárias físicas, exposição e compras nativas",
-      "sha256Body": "9b992b49d448c280faa67c17196211a5d9c8ed23f3f9ffd0c80c489754333d6c",
+      "sha256Body": "a782719dc05980afc1b2d178a4a1c6a27444b3e14958bbd99b473eed25494b8c",
       "startLine": 0,
       "endLine": 0
     },
     {
       "file": "src/modules/54-neighborhood-home-life.js",
       "description": "Casas com circulação livre, ações nativas e avatar sentado",
-      "sha256Body": "a9d8796ceb647ea07e6f9c569b91afb55874a73528b3e765abc7164a8046d739",
+      "sha256Body": "220b6343e3c594588c0e983d85dced79d7de75a9c94a13b1f393bc429208768f",
       "startLine": 0,
       "endLine": 0
     },
@@ -496,12 +520,12 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Frota completa brasileira e tráfego aéreo civil NPC",
-      "sha256Body": "6f4490f0f371dc318963c47bbf0e4eb7debcadc8204a2b059585977000baf754"
+      "sha256Body": "68bc4d541bdd45867441b8e70b99037efa0484bbf6f9e5d37e7a8e09e1619860"
     },
     {
       "file": "src/modules/56-city-coast-life.js",
       "description": "Comércio ativo, semáforos e praia ligada à Costa Verde",
-      "sha256Body": "48c36699f3718072246d16f0bf8203044d31954e89f4b26f6dcba6b4e9bc0f4c",
+      "sha256Body": "088533efdd505211a85b1bb3ab68495bc8ca99528f8bf1cb80d53b5bb6e9bc79",
       "startLine": 0,
       "endLine": 0
     },
@@ -510,61 +534,61 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Destinos acessíveis, marina com lanchas pilotáveis e neve visível",
-      "sha256Body": "82ef03b4a2f6e3225553b82d639132783ec5c5808638cdac3d3f5173e4ba940e"
+      "sha256Body": "3d8d1a91dc0f5815295a4572e9b57aec349b938e476a3fa5542b94c6358d0fb1"
     },
     {
       "file": "src/modules/58-character-activities.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Ações visíveis e interrompíveis dos personagens",
-      "sha256Body": "4a1b76647a7dd3fc287e59266a0a6f806b0278edabe95260935dda225c2c9b8b"
+      "sha256Body": "12cde735f38d82683b6f0b8c895f16a1b9f3598a1ead6e77af88a060d341a3b2"
     },
     {
       "file": "src/modules/59-world-residents.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Rotinas físicas de moradores e restaurantes",
-      "sha256Body": "359999766b57ecef1135f464b9c29b6a991d28580f0a6e3e9e48334c453e9c1f"
+      "sha256Body": "4aedaaea868ffa808716f6e90b74f57c4c23d27d27868452b81e5ceee33c54d2"
     },
     {
       "file": "src/modules/60-airport-mountain-balloon.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Aeroporto civil, várias aeronaves pilotáveis e balão nas montanhas",
-      "sha256Body": "febb5493500894cec5252e7cd0df18276f0d4c4cfedfad126b31f6385faac8a8"
+      "sha256Body": "34f539055d0e822334a15aa95066f255a206f13766a921b2246cea086e70b034"
     },
     {
       "file": "src/modules/61-world-air-operations.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Frota aérea por unidade, reposição e recolhimento OT Vias",
-      "sha256Body": "26311631b1e2ae4f16e9767add1b42dccf54f4dc1f5fdc66db19fddfc1c77407"
+      "sha256Body": "addf6b2a2dde00d99361b4532d97d5c39471fcc7540c6f1dd92fc8c4c9b4afca"
     },
     {
       "file": "src/modules/62-personal-garage-delivery.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Garagem física particular e retirada na concessionária",
-      "sha256Body": "c84af8758e6d47ffb78b0b2ed39900f57d8c6b889140025738df97a43bedbb11"
+      "sha256Body": "fc291916612f452ec5c5fdd1ef51b1675f2e43bb81419624539a7f8364793d9e"
     },
     {
       "file": "src/modules/63-cordillera-forest.js",
       "startLine": 0,
       "endLine": 0,
       "description": "Cordilheira, neve, mata e trilha conectadas ao mundo",
-      "sha256Body": "21885b1a41bb6975699a51800dd131f8f70a6fc7e3bd4e9fe5eaee46cebf8055"
+      "sha256Body": "7c5c18b30861039e93d8032308a62932da5a64b421b4b5661db5683905e35e97"
     },
     {
       "file": "src/modules/65-civil-community.js",
       "description": "Vizinhanças, praia, neve, balões e teleférico civil",
-      "sha256Body": "2228f2603c4cbc1eb32f630e27251b0a1ec429f1e360dabb0447459926f9dacf",
+      "sha256Body": "d0128ceb537e1d2d3b6f6a5c6b075245e77ad7df3212cc9896de7af5fb5214ff",
       "startLine": 0,
       "endLine": 0
     },
     {
       "file": "src/modules/66-civil-missions.js",
       "description": "Missões individuais e cooperativas do mundo civil",
-      "sha256Body": "f1de46e34f77a967c5855117e1c84e8b04fdf01a094666f0f786f6a96a9e7904",
+      "sha256Body": "b1c580c32ec5bbcc4acf2e8dd7f98bb312f6890914f4a461393a4e0e65c0a967",
       "startLine": 0,
       "endLine": 0
     },
@@ -573,7 +597,7 @@
       "description": "Dois elevadores independentes e manutenção preservada",
       "startLine": 0,
       "endLine": 0,
-      "sha256Body": "22551ac225ada5d35035e30f2b3e39bbe167db8d9eacdff93906fc8ad7a5d6e7"
+      "sha256Body": "2475c4a531cac15edbc6eb60a12a2dcdee6a180b0516ecc44d2396628e97794d"
     },
     {
       "file": "src/modules/68-civil-actions-transit.js",
@@ -585,7 +609,7 @@
     {
       "file": "src/modules/69-vehicle-camera-passengers.js",
       "description": "Câmera 360 de veículos, vista dos ocupantes e reações dos passageiros",
-      "sha256Body": "8ec2f194b0cbec8902f711cfff729b723e4c6d551ad1c5c1d23e81b039e22586"
+      "sha256Body": "c1136c5103f6fbd4883b703e478e4e4176f30db24f9df59b6f2293f8f8dea6d5"
     },
     {
       "file": "src/modules/70-world-query-budget.js",
@@ -599,7 +623,7 @@
       "description": "Luzes de alcance finito fora da imagem e cálculo físico de luz zero",
       "startLine": 0,
       "endLine": 0,
-      "sha256Body": "99fe3c3784faa17f92b503ab4e0c8686cf4cc61b13fda798327139507f7dc1f7"
+      "sha256Body": "576212c7be79e6aa8225b0805f45f7cf2b6c65eb5cdb7626b128577b978e6950"
     },
     {
       "file": "src/modules/72-static-instance-culling.js",
@@ -609,27 +633,113 @@
     {
       "file": "src/modules/73-world-phone-dispatch.js",
       "description": "Celular do personagem e entrega física de veículos por NPC",
-      "sha256Body": "c8ebccc5d2da7407c25f6730d3ef79949fbf50c9cbee0028bb42152ff7bab5e8"
+      "sha256Body": "4357e1a5815de22e737e57aa88b77cfaa67168bd58167e6c98fe02b6114eea49"
     },
     {
       "file": "src/modules/74-workshop-npc-service.js",
       "description": "Atendimento automático e retirada dos carros de NPCs",
-      "sha256Body": "b2bbe3976b53f2ea48b55ed9c6269b3e494819d4a7d8c1d3f0d8e18d1c0ad955"
+      "sha256Body": "a666ad8f91c4f5189e700ad61c4ef15fae290dd2611c8336a38e1bcd25ff4f00"
     },
     {
       "file": "src/modules/75-phone-orders.js",
       "description": "Compras pelo celular, recibos persistentes e entrega física de encomendas",
-      "sha256Body": "54691e8e68ca832f8d37e1715b4bceb1ab5e6288c28d0a5f5bca3a2e6b41c8fc"
+      "sha256Body": "bb2ff254e5b540b68a5ce024fc87dd441c6742ad961ff18e15f47c8bbcb0f266"
     },
     {
       "file": "src/modules/76-player-journey.js",
       "description": "Voluntary progression through existing civilian adventures and services",
-      "sha256Body": "967133e1ec8298aacb3165d0b4d86213cec4f85aa3b717481825252b33c44080"
+      "sha256Body": "8a364a43d7fddf15054341514926036d850cc48e56d1ba232f7cb279686cf19b"
     },
     {
       "file": "src/modules/77-exploration-hud.js",
       "description": "Recolhe atalhos de exploração mantendo ações contextuais e tela completa opcional",
-      "sha256Body": "3d07daeaf21378861fbdc5458f6c2a1b722bc323851e123388c24255eb7b23c0"
+      "sha256Body": "56aa95e2c17c52f6fdcc42da6e32880cbdc1f6153cd3b1376501d91ff6c8be6f"
+    },
+    {
+      "file": "src/modules/79-rio-preto-districts.js",
+      "description": "Bairros e pontos urbanos em setores com recursos compartilhados",
+      "sha256Body": "a0c3e5ad5225f1712b24fed3f294eb9d20fdd55fb69c8848ea3c1ce57e0b28bd"
+    },
+    {
+      "file": "src/modules/82-rio-preto-expansion.js",
+      "description": "Diretório, roteiro e integração de atividades de Rio Preto",
+      "sha256Body": "19750b6479126f9bd73386268c22f638d1796ffccfd9bd5bd5323e0c2c9f482b"
+    },
+    {
+      "file": "src/modules/84-rio-v51-world.js",
+      "sha256Body": "33a8ed1aef72e307f6211d09e4fad1fd23da208f24bf246b2d934aeaf1b0e5ba"
+    },
+    {
+      "file": "src/modules/85-rio-city-activities.js",
+      "sha256Body": "b424e1ac947edbbefa0cc39260dc2596e8d86235ef970f9f0833bd3c888ea00e"
+    },
+    {
+      "file": "src/modules/86-rio-city-life.js",
+      "sha256Body": "e9ab51c6978319b61397de453bece3da4980180adeae38ce00548643fbb6530c"
+    },
+    {
+      "file": "src/modules/87-rio-geography.js",
+      "sha256Body": "2beedefe4ea8112e4231d4101fc0210b1d6c29e4feb95ad1ed4a0dd6a59f84a6"
+    },
+    {
+      "file": "src/modules/88-rio-places.js",
+      "sha256Body": "ecd1a1501467dd9fac74d67d77c39e07e6aff1d84af955e07a5944c17e968fcd"
+    },
+    {
+      "file": "src/modules/89-rio-map-world.js",
+      "sha256Body": "1bf07d9d107a9c827e1388536c6248a3ae4cedda2b543337fc35b7e84c46d901"
+    },
+    {
+      "file": "src/modules/90-rio-map-activities.js",
+      "sha256Body": "8ced5b4a91fd65bbc03b4c6389018289fff8b72fd7f194bdc135bbb0eaa01ef0"
+    },
+    {
+      "file": "src/modules/91-rio-map-entry-and-ui.js",
+      "sha256Body": "15faa1b75f960cf457e3d92d68624aee986248f989edb08386b36cc9f774acd7"
+    },
+    {
+      "file": "src/modules/92-rio-waterfront.js",
+      "sha256Body": "0fa266ebc6a69f4caf80f7def82eccd495edd6cf5b6c482a796346086b2f46f3"
+    },
+    {
+      "file": "src/modules/93-rio-city-services.js",
+      "description": "Native city services on the mapped Rio Preto scene",
+      "sha256Body": "ac5ae5e729e685e7a64b5be78aac9c0eab6909772fac3458576a007f5e7b0c89"
+    },
+    {
+      "file": "src/modules/94-rio-community.js",
+      "description": "Native family and community activities on the geographic Rio Preto map",
+      "sha256Body": "3684376842ce1b92cb0499096b420e31057fa5c52032cb9beadd0f645d62d8f9"
+    },
+    {
+      "file": "src/modules/95-rio-open-buildings.js",
+      "description": "Playable residences, shops, bakery and oil service",
+      "sha256Body": "14922a0a838e58609a886f4a4da1b179ab8f6d4332a85dd870719f6969849da7"
+    },
+    {
+      "file": "src/modules/96-rio-airport.js",
+      "description": "Mapped SBSR airport and original free-flight controls",
+      "sha256Body": "29219c6e004f8f6748aee90f7e1017529c144aa5fe4c9c1ac47b4a955b0fceb5"
+    },
+    {
+      "file": "src/modules/97-rio-map-entrances.js",
+      "description": "Streamed doors and on-demand interiors",
+      "sha256Body": "464818832bf50639240f470493c80f4098afdb065970b1b79300c962b027e3d6"
+    },
+    {
+      "file": "src/modules/98-rio-street-map.js",
+      "description": "Searchable Rio street map and route selection",
+      "sha256Body": "2885ee757eeb2cc508c8b4bb4400daf15212409945ce74ee107ec5f82380807a"
+    },
+    {
+      "file": "src/modules/99-rio-compact-world.js",
+      "description": "Infraestrutura original e atividades jogáveis da Rio Preto compacta",
+      "sha256Body": "13fb34a00a6a4706ee3853f173b3af02067e33aae62fe08e8029147b0e3fb1fd"
+    },
+    {
+      "file": "src/modules/100-rio-weather.js",
+      "description": "Chuva, neve e ajustes climáticos de Rio Preto",
+      "sha256Body": "47bc4bb1552d7f5a81ede7d5be564ba67397bc9c3ad50ae0157e757a08dc338c"
     }
   ],
   "styles": [
@@ -638,7 +748,7 @@
       "startLine": 2,
       "endLine": 77,
       "description": "Fundação, lobby, jogo e modais",
-      "sha256Body": "ff7d8c3bf3169c75f4299c794fa9e874665a16a220ee1c4e6dbba19ee41759b8"
+      "sha256Body": "2a3a3b0dd6a6117dd4c3a7b85aa7ad054739a30eed0f8e51094def29d5104b92"
     },
     {
       "file": "src/styles/01-legacy-v607-v613.css",
@@ -708,7 +818,7 @@
       "startLine": 1017,
       "endLine": 1056,
       "description": "Fundação final, bairros, educação e desempenho",
-      "sha256Body": "f71f620f0e2e25835cc7f196627e8f2bdc35680fe16356e32dde598b6484f0f7"
+      "sha256Body": "990374e0dffbc065af3a0fe7fcc193fb6065822ef1250298a8ff518a8c831e49"
     },
     {
       "file": "src/styles/11-mobility-traffic-fishing-v643.css",
@@ -757,7 +867,7 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Interface responsiva e isolada do painel administrativo GM",
-      "sha256Body": "1f9c9385a2d1a058454b98d4f459259acb0377081dc7fc43b08e48e75630025f"
+      "sha256Body": "78ce8e9df782b01cf1af399ef6e0817afd30fe2c882e44c4b2d3bbcb357890d2"
     },
     {
       "file": "src/styles/18-world-evolution-v702.css",
@@ -818,14 +928,14 @@
     {
       "file": "src/styles/25-civil-community.css",
       "description": "Missões e embarque civil responsivos",
-      "sha256Body": "e21faad28e71677a9f2608b2536f2c7560d5cf53f352aa4d66c515e296451918",
+      "sha256Body": "13b40947fe20913b497c76ab5b0d8896d7ea59ae2775cc97265d5024b40d9c1b",
       "startLine": 0,
       "endLine": 0
     },
     {
       "file": "src/styles/26-world-mobile-controls.css",
       "description": "Reserved mobile control zones and native HUD composition",
-      "sha256Body": "e01d1830538fd6f182c7b04e8b6869c223e5b7a8a13f42e7703b90f54ca2be8e"
+      "sha256Body": "53c3ac9c85518141d828f243643ef25b18fab29be31ef825f0b6aeef88c9a264"
     },
     {
       "file": "src/styles/27-world-phone.css",
@@ -840,7 +950,17 @@
     {
       "file": "src/styles/29-exploration-hud.css",
       "description": "Menu de exploração e HUD compacto sem remoção de funções",
-      "sha256Body": "fc49ade5979924379959dc58b1b61ff245bfd2e4d14f15ee838d46bb2072c902"
+      "sha256Body": "776c968d7845fe1c5d80d1b4333520093f9f8c268df7f794b08abb5546676825"
+    },
+    {
+      "file": "src/styles/30-rio-wardrobe.css",
+      "description": "Guarda-roupa visual responsivo",
+      "sha256Body": "f52a0d9e34182f5ba346d063279a207348fdb48c44731a97cf76fb445718e4c1"
+    },
+    {
+      "file": "src/styles/31-rio-street-map.css",
+      "description": "Mapa de ruas responsivo de Rio Preto",
+      "sha256Body": "e700642abc3520108707d4ca6f1957ffef884d5a45d36ad4c70891ac8be1b3e5"
     }
   ]
 }
