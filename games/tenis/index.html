@@ -250,7 +250,11 @@
 
         .signature-badge { position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%); font-family: 'Chakra Petch', sans-serif; font-size: 0.65rem; color: #888; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
         .signature-badge span { color: var(--wii-blue); font-weight: 700; }
-    </style>
+    #game-canvas[hidden]{display:none!important}
+        #tennis-console-return{text-decoration:none;white-space:nowrap}
+        #tennis-account-logout{margin:4px auto 8px;flex-shrink:0;min-height:36px}
+        #menu-screen .signature-badge{position:static!important;transform:none!important;flex-shrink:0}
+        </style>
   <link rel="stylesheet" href="./arcade-enhancements.css">
   <link rel="stylesheet" href="./control-modes.css">
   <link rel="stylesheet" href="./studio-fx.css">
@@ -262,7 +266,7 @@
 
     <video id="webcam" autoplay playsinline muted></video>
     <div class="crt-overlay"></div>
-    <canvas id="game-canvas"></canvas>
+    <canvas id="game-canvas" hidden></canvas>
 
     <div id="loading">
         <div class="spinner-wii"></div>
@@ -306,12 +310,13 @@
         <div class="channel-grid" id="channel-grid"></div>
 
         <div class="wii-footer">
-            <div class="wii-oval-btn" onclick="window.Auth.logout()">Sair</div>
+            <a id="tennis-console-return" class="wii-oval-btn" href="../../arcade/">← Console</a>
             <div class="clock" id="clock">12:00</div>
             <!-- Botão Admin, gerado via JS se for admin -->
             <div id="admin-btn-container"></div>
         </div>
         
+        <button id="tennis-account-logout" class="wii-oval-btn" type="button" onclick="window.Auth.logout()">Sair da conta</button>
         <div class="signature-badge">Powered by <span>thIAguinho Soluções</span></div>
     </div>
 
@@ -394,7 +399,7 @@
     <script src="./game-audio.js?v=20261023-3"></script>
   <script src="./recorded-audio.js?v=20261029-continuity5"></script>
 <script src="./account-access.js?v=20261024-head1"></script>
-<script src="js/core.js?v=20261024-head1"></script>
+<script src="js/core.js?v=20261225-tennis-exit1"></script>
     <script src="js/admin.js"></script>
 
     <script src="js/game_run.js"></script>
@@ -415,7 +420,7 @@
             });
         }
     </script>
-  <script src="./arcade-enhancements.js"></script>
+  <script src="./arcade-enhancements.js?v=20261225-tennis-exit1"></script>
   <script src="./control-modes.js?v=20261024-mp1"></script>
   <script src="./arcade-pause.js"></script>
   <script src="./studio-fx.js"></script>

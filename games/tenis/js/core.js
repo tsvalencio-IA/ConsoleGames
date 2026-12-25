@@ -344,6 +344,8 @@ window.System = {
                         sys.resultLocked=false;
                         sys.loopEpoch++;
                         sys.activeGame=game;
+                        sys.canvas.hidden=false;
+                        document.getElementById('menu-screen').classList.add('hidden');
                         if(game.logic.init)game.logic.init(fase);
                         window.ArcadeControls?.activate(game);
                         document.getElementById('loading').classList.add('hidden');
@@ -427,6 +429,7 @@ window.System = {
         window.System.loopId=null;
         if(window.System.activeGame?.logic.cleanup) window.System.activeGame.logic.cleanup();
         window.System.activeGame = null;
+        if(window.System.canvas){const canvas=window.System.canvas;canvas.hidden=true;canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);}
         if (window.System.video && window.System.video.srcObject) {
           try { window.System.video.srcObject.getTracks().forEach(t => t.stop()); } catch {}
           window.System.video.srcObject = null;
@@ -527,7 +530,7 @@ window.onload = async () => {
             window.System.playerId = user.uid;
             document.getElementById('loading-text').innerText = "SINCRONIZANDO PERFIL...";
             await window.Profile.loadFromFirebase(user.uid);
-            if(window.ConsolePractice?.active)return;
+            if(window.ConsolePractice?.active || window.System.activeGame || window.System.isStarting)return;
             
             document.getElementById('loading').classList.add('hidden');
             document.getElementById('auth-screen').classList.add('hidden');

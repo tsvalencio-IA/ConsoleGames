@@ -70,7 +70,7 @@
     $("#menu-screen")?.appendChild(UI.locked);
     UI.top.hidden=true;UI.target.hidden=true; UI.menu.hidden=true;
     const menu=$("#menu-screen");
-    if(menu){
+    if(menu&&!menu.querySelector("#tennis-console-return")){
       const back=elt("a","","← Console");
       back.className="arcade-return";
       back.href="../../arcade/";
