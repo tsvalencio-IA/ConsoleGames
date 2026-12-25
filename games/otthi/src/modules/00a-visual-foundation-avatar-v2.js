@@ -114,7 +114,9 @@
       secondaryColor:safeAvatarColor(source.secondaryColor,defaults.secondaryColor),
       outfit,
       accessory,
-      uniform
+      uniform,
+      ...(typeof normalizeRioWardrobe==='function'&&Object.hasOwn(source,'rioWardrobe')
+        ? {rioWardrobe:normalizeRioWardrobe(source.rioWardrobe)} : {})
     };
   }
   function updateAvatarV2LegacyChoice(avatar,type,id){
@@ -143,7 +145,7 @@
     geometryCacheMisses:0
   };
   const OTTHI_VISUAL_QUALITY_PROFILES=Object.freeze({
-    low:Object.freeze({lodDistanceScale:.72,outlineDistance:24,glows:false}),
+    low:Object.freeze({lodDistanceScale:.55,outlineDistance:0,glows:false}),
     balanced:Object.freeze({lodDistanceScale:1,outlineDistance:46,glows:true}),
     high:Object.freeze({lodDistanceScale:1.34,outlineDistance:82,glows:true})
   });
@@ -232,7 +234,12 @@
   function updateManagedOutlineVisibility(){
     if(!world?.outlines||!camera)return;
     const profile=visualFoundation.qualityProfile||visualQualityProfile(qualityTier?.()||'balanced');
-    const position=new THREE.Vector3(),visited=new Set();
+    const position=new THREE.Vector3(),visited=new Set(),ancestorHidden=new Map();
+    const maxDistanceSq=profile.outlineDistance*profile.outlineDistance;
+    // .13: no econômico outlineDistance=0, mas o passe ainda calculava
+    // matriz mundial de cada contorno (~82ms/20s). Esconder direto.
+    if(maxDistanceSq<=0){let v=0,h=0;for(const line of world.outlines){if(!line?.parent)continue;const keep=outlineBelongsToPlayer(line);line.visible=keep;if(keep)v++;else h++;}visualFoundation.outlineVisible=v;visualFoundation.outlineHidden=h;return;}
+    function hiddenBranch(node){if(!node)return false;if(ancestorHidden.has(node))return ancestorHidden.get(node);const hidden=node.visible===false||hiddenBranch(node.parent);ancestorHidden.set(node,hidden);return hidden;}
     let visible=0,hidden=0;
     for(const line of world.outlines){
       if(!line?.parent)continue;
@@ -242,8 +249,9 @@
         visible++;
         continue;
       }
+      if(hiddenBranch(line.parent)){line.visible=false;hidden++;continue;}
       position.setFromMatrixPosition(visualWorldMatrix(line,visited));
-      const show=position.distanceTo(camera.position)<=profile.outlineDistance;
+      const show=position.distanceToSquared(camera.position)<=maxDistanceSq;
       line.visible=show;
       if(show)visible++;else hidden++;
     }

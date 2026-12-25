@@ -7,7 +7,7 @@
   // Civilian neighbourhoods and cross-region routes share the same road graph.
   const CIVIL_WORLD_LINKS=(()=>{
     const highways=[],nodes={},edges=[],at=new Map();
-    const anchors={'24,220':'EXT_SNOW_GATE','240,220':'EXT_serra-access_2','-550,100':'EXT_forest-link_2','-360,475':'COAST_W','680,190':'EXT_serra-loop_5','360,10':'A_SE','171,-216':'EXT_airport-access_3','300,10':'A_S','-240,160':'CV_SE'};
+    const anchors={'24,220':'EXT_SNOW_GATE','240,220':'EXT_serra-access_2','-550,100':'EXT_forest-link_2','-360,475':'COAST_W','-220,475':'COAST_E_END','680,190':'EXT_serra-loop_5','360,10':'A_SE','171,-216':'EXT_airport-access_3','300,10':'A_S','-240,160':'CV_SE'};
     function node(x,z,id){const key=x+','+z;if(anchors[key])return anchors[key];if(at.has(key))return at.get(key);nodes[id]={x,z};at.set(key,id);return id;}
     function path(id,name,points,width=9){const ids=points.map(([x,z],i)=>node(x,z,'CIVIL_'+id+'_'+i));for(let i=1;i<ids.length;i++)edges.push([ids[i-1],ids[i]]);highways.push({id:'ottovias-civil-'+id,name,width,shoulder:1,closed:false,points:points.map(([x,z])=>({x,z,y:0}))});return ids;}
     path('snow-serra','Ligação Neve–Cordilheira',[[24,220],[120,210],[210,220],[240,220]],10);
@@ -16,9 +16,11 @@
     const airport=path('airport-south','Ligação Sul do Aeroporto',[[171,-216],[200,-260],[200,-400]],10);edges.push([airport.at(-1),'EXT_outer-link_4'],[airport.at(-1),'EXT_outer-link_5']);
     path('cable-access','Acesso ao Teleférico',[[210,220],[210,235]],8);
     path('snow-homes','Alameda dos Chalés',[[24,220],[-74,220]],7);
+    // One continuous physical access road from Guarujá to the Santos terminals.
+    path('santos-port','Avenida do Porto de Santos',[[-220,475],[-170,475],[-115,475],[-65,475],[-65,497]],10);
     // Actual intersections, rather than disconnected visual street segments.
     const aX=[240,254,304,354,360],aZ=[42,68];
-    for(const z of aZ)path('aurora-row-'+z,'Bairro Jardim Aurora',aX.map(x=>[x,z]),7);
+    for(const z of aZ)path('aurora-row-'+z,'Bairro Jardim Aurora',[254,304,354].map(x=>[x,z]),7);
     for(const x of[254,304,354]){const ids=path('aurora-col-'+x,'Bairro Jardim Aurora',[[x,10],[x,42],[x,68]],7);edges.push([ids[0],'A_S']);}
     const cX=[-290,-240,-190];
     for(const z of[195,221])path('coast-row-'+z,'Bairro Jardim da Costa',cX.map(x=>[x,z]),7);
@@ -26,20 +28,52 @@
     for(const x of cX)path('coast-col-'+(-x),'Bairro Jardim da Costa',[[x,160],[x,195],[x,221]],7);
     return{highways,nodes,edges};
   })();
+  // The saved regional itinerary has its own entrance. The ordinary Vila OT
+  // graph does not include its scenery corridors or Rio Preto storefront lots.
+  const legacyRegionalLayout=typeof regionalRouteVisible!=='function'||regionalRouteVisible();
+  const compactRioLayout=!legacyRegionalLayout&&typeof RIO_COMPACT_LAYOUT!=='undefined'?RIO_COMPACT_LAYOUT:null;
+  const rioPretoRoads=typeof RIO_PRETO_LAYOUT==='undefined'?null:RIO_PRETO_LAYOUT;
+  const rioRegionalRoads=typeof RIO_REGIONAL_ROADS==='undefined'?null:RIO_REGIONAL_ROADS;
+  const rioV51Roads=!legacyRegionalLayout||typeof RIO_V51==='undefined'?null:RIO_V51;
+  // Restore the four regional sectors that existed before the compact Rio
+  // migration without reactivating the duplicate historical downtown.
+  const RIO_RECOVERED_SECTORS=Object.freeze(['bady_bassitt','zona_norte','engenheiro_schmitt','circuito_turistico','eixo_sul_shoppings']);
+  const recoveredRioRoads=legacyRegionalLayout||typeof RIO_V51==='undefined'?null:(()=>{
+    const highways=RIO_V51.highways.filter(road=>RIO_RECOVERED_SECTORS.some(sector=>
+      road.id.startsWith('rio-v51-'+sector+'-')||road.id==='rio-v51-'+sector));
+    const coords=new Set(highways.flatMap(road=>road.points.map(p=>p.x+','+p.z)));
+    const nodes=Object.fromEntries(Object.entries(RIO_V51.nodes).filter(([,p])=>coords.has(p.x+','+p.z)));
+    const ids=new Set(Object.keys(nodes));
+    // The 4 source anchors belong to the unmodified OTTOVIAS road graph.
+    for(const id of ['EXT_outer-link_3','EXT_outer-link_4','RIO_AUTODROMO_MIRASSOL_3','RIO_oeste_1'])ids.add(id);
+    const edges=RIO_V51.edges.filter(([a,b])=>ids.has(a)&&ids.has(b));
+    return {highways,nodes,edges};
+  })();
+  const rioProtectedRects=[
+    ...(rioV51Roads?.protectedRects||[]),
+    ...(rioPretoRoads?.protectedRects||[]),
+    ...(typeof RIO_REGIONAL_RESERVATIONS==='undefined'?[]:RIO_REGIONAL_RESERVATIONS)
+  ];
   const WORLD_LAYOUT_V704=Object.freeze({
     version:704,
     bounds:Object.freeze({minX:-850,maxX:850,minZ:-700,maxZ:1100}),
     mountainRanges:Object.freeze([{"id":"snow-west","x":-118,"z":300,"rx":64,"rz":66,"height":62,"snow":true},{"id":"snow-central","x":-53,"z":371,"rx":66,"rz":75,"height":93,"snow":true},{"id":"snow-east","x":84,"z":376,"rx":63,"rz":73,"height":108,"snow":true},{"id":"snow-ridge","x":147,"z":305,"rx":66,"rz":76,"height":76,"snow":true},{"id":"serra-one","x":287,"z":325,"rx":77,"rz":86,"height":70,"snow":false},{"id":"serra-two","x":369,"z":394,"rx":86,"rz":77,"height":112,"snow":true},{"id":"serra-three","x":491,"z":359,"rx":78,"rz":80,"height":98,"snow":true},{"id":"serra-four","x":581,"z":452,"rx":83,"rz":53,"height":90,"snow":true},{"id":"serra-five","x":692,"z":438,"rx":92,"rz":62,"height":124,"snow":true},{"id":"forest-hill","x":-630,"z":232,"rx":108,"rz":115,"height":55,"snow":false},{"id":"forest-peak","x":-746,"z":325,"rx":76,"rz":107,"height":85,"snow":false}]),
-    coast:Object.freeze({id:'costa-beach',label:'Praia da Costa Verde',x:-310,z:493,navX:-300,navZ:484,shoreZ:513,minX:-425,maxX:-210,oceanMinZ:510,oceanMaxZ:900}),
+    coast:Object.freeze({id:'costa-beach',label:'Praia do Guarujá',x:-310,z:493,navX:-300,navZ:484,shoreZ:513,minX:-425,maxX:-210,oceanMinZ:510,oceanMaxZ:900}),
     campaignSites:Object.freeze({
       hq:{id:'hq',label:'Centro de Resgate',x:-120,z:-54,radius:22,navX:-120,navZ:-38},
-      airbase:{id:'airbase',label:'Aeroporto OT',x:27,z:-169,radius:36,navX:27,navZ:-159},
+      airbase:{id:'airbase',label:'Aeroporto de Rio Preto',x:27,z:-169,radius:36,navX:27,navZ:-159},
       north:{id:'north',label:'Centro de Visitantes',x:85,z:115,radius:30,navX:85,navZ:109}
     }),
     campaignAircraft:Object.freeze({
       plane:{id:'plane',mode:'plane',model:'light',livery:'tour',height:.92,label:'Embarque no avião',x:-5,z:-165,yaw:Math.PI/2,radius:6},
       helicopter:{id:'helicopter',mode:'helicopter',model:'helicopter',livery:'tour',height:1.0,label:'Embarque no helicóptero',x:50,z:-165,yaw:0,radius:6}
     }),
+    // Decorative buildings occupy real space too. Keep the complete skyline,
+    // with the northern row clear of the snow pass, chalets and balloon basket.
+    skyline:Object.freeze([
+      [-112,-205,12,12,10,0xe77a32,0xffd75a],[-84,-207,11,17,9,0x35a8e8,0xffffff],[-54,-207,13,14,9,0x8b5cf6,0xf4d35e],[-24,-206,11,18,9,0x46b96a,0xffffff],[24,-248,12,16,9,0xe84a6f,0xffef98],[58,-248,13,20,10,0x2f7fd8,0xffffff],[96,-248,12,14,10,0xf09c35,0x45d7ff],
+      [-108,205,13,16,10,0x4f9fd7,0xffffff],[-74,188,11,19,9,0xe86a3d,0xffed84],[-36,184,12,14,9,0x65b85d,0xffffff],[5,199,12,18,10,0x8a62d4,0x5ee7ff],[58,198,13,15,9,0xe44a4a,0xffffff],[102,192,11,20,10,0x3b91d1,0xffed84]
+    ].map(([x,z,w,h,d,color,accent])=>Object.freeze({x,z,w,h,d,color,accent}))),
     cities:Object.freeze({
       aurora:{id:'aurora',label:'Nova Aurora',x:300,z:-40,color:0x638fa9},
       costa:{id:'costa',label:'Costa Verde',x:-300,z:110,color:0x58a38f}
@@ -80,6 +114,11 @@
     roadBridges:Object.freeze([{id:'costa-water-crossing',x:-187,z:25,length:30,deckLength:12,width:12.4,deckHeight:.65},{id:'collection-water-crossing',x:-187,z:-55,length:30,deckLength:12,width:9,deckHeight:.65}]),
     highways:Object.freeze([
       ...CIVIL_WORLD_LINKS.highways,
+      ...(compactRioLayout?.highways||[]),
+      ...(rioPretoRoads?.highways||[]),
+      ...(rioRegionalRoads?.highways||[]),
+      ...(rioV51Roads?.highways||[]),
+      ...(recoveredRioRoads?.highways||[]),
       {"id":"ottovias-serra-access","name":"Estrada da Cordilheira","width":10,"shoulder":1.2,"closed":false,"points":[{"x":112,"z":124,"y":0},{"x":210,"z":150,"y":0},{"x":240,"z":220,"y":0},{"x":320,"z":240,"y":0},{"x":460,"z":240,"y":0},{"x":610,"z":270,"y":8},{"x":680,"z":340,"y":24}]},
       {"id":"ottovias-serra-loop","name":"Circuito da Cordilheira","width":10,"shoulder":1.2,"closed":true,"points":[{"x":320,"z":240,"y":0},{"x":380,"z":340,"y":26},{"x":430,"z":410,"y":42},{"x":560,"z":430,"y":40},{"x":680,"z":340,"y":24},{"x":680,"z":190,"y":0},{"x":520,"z":180,"y":0}]},
       {"id":"ottovias-snow-pass","name":"Estrada dos Picos Nevados","width":10,"shoulder":1.2,"closed":false,"points":[{"x":24,"z":166,"y":0},{"x":24,"z":220,"y":0},{"x":0,"z":260,"y":10},{"x":50,"z":330,"y":28},{"x":10,"z":410,"y":36},{"x":-110,"z":410,"y":28},{"x":-180,"z":320,"y":20},{"x":-120,"z":240,"y":6},{"x":24,"z":220,"y":0}]},
@@ -123,6 +162,11 @@
     ]),
     nodes:Object.freeze({
       ...CIVIL_WORLD_LINKS.nodes,
+      ...(compactRioLayout?.nodes||{}),
+      ...(rioPretoRoads?.nodes||{}),
+      ...(rioRegionalRoads?.nodes||{}),
+      ...(rioV51Roads?.nodes||{}),
+      ...(recoveredRioRoads?.nodes||{}),
       "EXT_serra-access_1":{"x":210,"z":150},"EXT_serra-access_2":{"x":240,"z":220},"EXT_SERRA_GATE":{"x":320,"z":240},"EXT_serra-access_4":{"x":460,"z":240},"EXT_serra-access_5":{"x":610,"z":270},"EXT_SERRA_NE":{"x":680,"z":340},"EXT_serra-loop_1":{"x":380,"z":340},"EXT_serra-loop_2":{"x":430,"z":410},"EXT_serra-loop_3":{"x":560,"z":430},"EXT_serra-loop_5":{"x":680,"z":190},"EXT_serra-loop_6":{"x":520,"z":180},"EXT_SNOW_GATE":{"x":24,"z":220},"EXT_snow-pass_2":{"x":0,"z":260},"EXT_snow-pass_3":{"x":50,"z":330},"EXT_snow-pass_4":{"x":10,"z":410},"EXT_snow-pass_5":{"x":-110,"z":410},"EXT_snow-pass_6":{"x":-180,"z":320},"EXT_snow-pass_7":{"x":-120,"z":240},"EXT_forest-link_1":{"x":-460,"z":60},"EXT_forest-link_2":{"x":-550,"z":100},"EXT_forest-link_3":{"x":-650,"z":40},"EXT_forest-link_4":{"x":-700,"z":-100},"EXT_FOREST_OUT":{"x":-610,"z":-220},"EXT_forest-link_6":{"x":-480,"z":-170},"EXT_outer-link_1":{"x":500,"z":-40},"EXT_outer-link_2":{"x":620,"z":-160},"EXT_outer-link_3":{"x":680,"z":-400},"EXT_outer-link_4":{"x":360,"z":-400},"EXT_outer-link_5":{"x":-200,"z":-400},"EXT_outer-link_6":{"x":-480,"z":-320},"EXT_airport-access_1":{"x":171,"z":-150},"EXT_airport-access_2":{"x":171,"z":-193},"EXT_airport-access_3":{"x":171,"z":-216},
       CS0:{x:0,z:-72},CSE:{x:65,z:-72},COAST_E:{x:-300,z:475},COAST_W:{x:-360,z:475},COAST_E_END:{x:-220,z:475},COAST_W_END:{x:-400,z:475},COAST_GATE:{x:-300,z:484},
       DC_GATE:{x:-234,z:-55},DC_E:{x:-225,z:-55},DC_N:{x:-225,z:-21},DC_SPINE:{x:-308,z:-21},DC_CARS:{x:-308,z:11},DC_BIKES:{x:-308,z:26},DC_BIKE_DOOR:{x:-296,z:26},DC_TRUCKS:{x:-308,z:-54},DC_ROAD:{x:-168,z:-55},
@@ -164,6 +208,11 @@
     }),
     edges:Object.freeze([
       ...CIVIL_WORLD_LINKS.edges,
+      ...(compactRioLayout?.edges||[]),
+      ...(rioPretoRoads?.edges||[]),
+      ...(rioRegionalRoads?.edges||[]),
+      ...(rioV51Roads?.edges||[]),
+      ...(recoveredRioRoads?.edges||[]),
       ["OV10","EXT_serra-access_1"],["EXT_serra-access_1","EXT_serra-access_2"],["EXT_serra-access_2","EXT_SERRA_GATE"],["EXT_SERRA_GATE","EXT_serra-access_4"],["EXT_serra-access_4","EXT_serra-access_5"],["EXT_serra-access_5","EXT_SERRA_NE"],["EXT_SERRA_GATE","EXT_serra-loop_1"],["EXT_serra-loop_1","EXT_serra-loop_2"],["EXT_serra-loop_2","EXT_serra-loop_3"],["EXT_serra-loop_3","EXT_SERRA_NE"],["EXT_SERRA_NE","EXT_serra-loop_5"],["EXT_serra-loop_5","EXT_serra-loop_6"],["EXT_serra-loop_6","EXT_SERRA_GATE"],["OV12","EXT_SNOW_GATE"],["EXT_SNOW_GATE","EXT_snow-pass_2"],["EXT_snow-pass_2","EXT_snow-pass_3"],["EXT_snow-pass_3","EXT_snow-pass_4"],["EXT_snow-pass_4","EXT_snow-pass_5"],["EXT_snow-pass_5","EXT_snow-pass_6"],["EXT_snow-pass_6","EXT_snow-pass_7"],["EXT_snow-pass_7","EXT_SNOW_GATE"],["CV_NW","EXT_forest-link_1"],["EXT_forest-link_1","EXT_forest-link_2"],["EXT_forest-link_2","EXT_forest-link_3"],["EXT_forest-link_3","EXT_forest-link_4"],["EXT_forest-link_4","EXT_FOREST_OUT"],["EXT_FOREST_OUT","EXT_forest-link_6"],["EXT_forest-link_6","CV_RB"],["A_E","EXT_outer-link_1"],["EXT_outer-link_1","EXT_outer-link_2"],["EXT_outer-link_2","EXT_outer-link_3"],["EXT_outer-link_3","EXT_outer-link_4"],["EXT_outer-link_4","EXT_outer-link_5"],["EXT_outer-link_5","EXT_outer-link_6"],["EXT_outer-link_6","EXT_FOREST_OUT"],["OV4","EXT_airport-access_1"],["EXT_airport-access_1","EXT_airport-access_2"],["EXT_airport-access_2","EXT_airport-access_3"],
       ['OV19','DC_ROAD'],['OV20','DC_ROAD'],['DC_ROAD','DC_GATE'],['DC_GATE','DC_E'],['DC_E','DC_N'],['DC_N','DC_SPINE'],['DC_SPINE','DC_TRUCKS'],['DC_SPINE','DC_CARS'],['DC_CARS','DC_BIKES'],['DC_BIKES','DC_BIKE_DOOR'],
       ['OV7','A_LINK'],['A_LINK','A_W'],['A_W','A_C'],['A_C','A_E'],['A_W','A_NW'],['A_NW','A_N'],['A_N','A_NE'],['A_NE','A_E'],['A_E','A_SE'],['A_SE','A_S'],['A_S','A_SW'],['A_SW','A_W'],['A_N','A_C'],['A_C','A_S'],['A_N','A_RACE'],
@@ -182,7 +231,7 @@
       familyHome:{x:-38,z:-24},
       spawn:{x:-18,z:39},home:{x:-18,z:34},homeGarage:{x:-31,z:46},fleetCollection:{x:-266,z:-55},blue:{x:-30,z:17},pink:{x:24,z:17},shop:{x:-22,z:-18},workshop:{x:22,z:-18},
       school:{x:-68,z:-18},schoolEast:{x:82,z:24},police:{x:78,z:-18},policeWest:{x:-68,z:22},fireStation:{x:96,z:-18},
-      well:{x:38,z:10},foundry:{x:43,z:-35},mine:{x:-92,z:-92},cabin:{x:-88,z:-42},
+      well:{x:38,z:14},foundry:{x:43,z:-35},mine:{x:-92,z:-92},cabin:{x:-88,z:-42},
       camp:{x:-78,z:-62},hunt:{x:-101,z:-78},lake:{x:-88,z:54},lakeNorth:{x:-104,z:69},pier:{x:-67,z:54},metroLake:{x:-45,z:56},
       farm:{x:101,z:22},farmEntrance:{x:91,z:34},garage:{x:84,z:30},jobBoard:{x:86,z:34},
       sports:{x:42,z:88},sportsEntrance:{x:42,z:66},footballEntrance:{x:50,z:69},volley:{x:82,z:95},volleyEntrance:{x:82,z:84},footvolley:{x:100,z:95},footvolleyEntrance:{x:100,z:84},
@@ -190,8 +239,8 @@
       castle:{x:100,z:55},castleEntrance:{x:100,z:40},mountain:{x:-88,z:97},mountainEntrance:{x:-62,z:84},
       lava:{x:35,z:-104},giantGate:{x:18,z:-54},miniTunnel:{x:88,z:-91},crouchTunnel:{x:108,z:-91},
       learningMath:{x:22,z:-32},learningPortuguese:{x:22,z:-40},learningEnglish:{x:22,z:-48},learningEntrance:{x:14,z:-40},
-      playground:{x:-28,z:-40},fountain:{x:-14,z:-8},portal:{x:82,z:53},
-      construction:{x:-33,z:96},constructionEntrance:{x:-33,z:78},
+      playground:{x:-28,z:-40},fountain:{x:-15,z:15},portal:{x:82,z:53},
+      construction:{x:-33,z:96.75},constructionEntrance:{x:-33,z:78},
       platformCircuit:{x:94,z:-52},platformEntrance:{x:76,z:-35},
       repairParking:{x:32,z:-18},
       ottoviasEntry:{x:0,z:-108},ottoviasOperations:{x:50,z:-120},ottoviasOperationsAccess:{x:50,z:-109.2},ottoviasMichelle:{x:50,z:-112},
@@ -204,7 +253,7 @@
       urban:{id:'urban',name:'Centro urbano',x:0,z:0,w:118,d:104},
       residential:{id:'residential',name:'Bairros residenciais',x:-2,z:27,w:92,d:38},
       services:{id:'services',name:'Escolas e serviços',x:78,z:-18,w:70,d:106},
-      stadium:{id:'stadium',name:'Estádio e atletismo',x:42,z:88,w:62,d:44},
+      stadium:{id:'stadium',name:'Teixeirão e pista de atletismo',x:42,z:88,w:62,d:44},
       courts:{id:'courts',name:'Quadras de vôlei e futevôlei',x:91,z:95,w:34,d:24},
       kart:{id:'kart',name:'Autódromo Nova Aurora',x:300,z:-270,w:114,d:100},
       circuitCosta:{id:'circuitCosta',name:'Autódromo Costa Verde',x:-300,z:-210,w:108,d:96},
@@ -217,7 +266,7 @@
       mine:{id:'mine',name:'Mina',x:-92,z:-92,w:28,d:24},
       castle:{id:'castle',name:'Castelo e aventura',x:100,z:55,w:32,d:28},
       mountain:{id:'mountain',name:'Montanhas e trilhas',x:-88,z:97,w:50,d:36},
-      construction:{id:'construction',name:'Construção dos jogadores',x:-33,z:96,w:36,d:32},
+      construction:{id:'construction',name:'Construção dos jogadores',x:-33,z:96.75,w:36,d:30.5},
       education:{id:'education',name:'Academia Kids',x:22,z:-40,w:18,d:24},
       platform:{id:'platform',name:'Circuito das plataformas',x:94,z:-52,w:38,d:42},
       ottoviasDesert:{id:'ottoviasDesert',name:'OTTOVIAS — trecho Deserto',x:112,z:-135,w:108,d:62},
@@ -261,8 +310,8 @@
       {id:'guide-lake',kind:'guide',text:'Represa • Píer',x:-62,z:40,rotationY:1.5708},
       {id:'guide-sports',kind:'guide',text:'Complexo Esportivo',x:42,z:64.6,rotationY:0},
       {id:'guide-kart',kind:'guide',text:'Autódromo Nova Aurora',x:300,z:-216.6,rotationY:0},
-      {id:'ov-urban-south',kind:'highway',highwayId:'ottovias-urban',segmentIndex:0,t:.52,side:1,offset:3.2,title:'OTTOVIAS',subtitle:'CENTRO • SAÍDA NORTE'},
-      {id:'ov-urban-center',kind:'highway',highwayId:'ottovias-urban',segmentIndex:3,t:.48,side:1,offset:3.2,title:'OTTOVIAS',subtitle:'NEVE • PRAIA • PEDÁGIOS'},
+      {id:'ov-urban-south',kind:'highway',highwayId:'ottovias-urban',segmentIndex:0,t:compactRioLayout ? .18 : .52,side:1,offset:3.2,title:'OTTOVIAS',subtitle:'CENTRO • SAÍDA NORTE'},
+      {id:'ov-urban-center',kind:'highway',highwayId:'ottovias-urban',segmentIndex:3,t:compactRioLayout ? .13 : .48,side:1,offset:3.2,title:'OTTOVIAS',subtitle:'NEVE • PRAIA • PEDÁGIOS'},
       {id:'ov-north',kind:'highway',highwayId:'ottovias-north-connector',segmentIndex:0,t:.56,side:-1,offset:2.5,title:'OTTOVIAS',subtitle:'LIGAÇÃO NORTE • NEVE'},
       {id:'ov-desert',kind:'highway',highwayId:'ottovias',segmentIndex:2,t:.42,side:-1,offset:2.5,title:'DESERTO',subtitle:'PEDÁGIO PRAÇA SUL'},
       {id:'ov-field',kind:'highway',highwayId:'ottovias',segmentIndex:8,t:.55,side:1,offset:2.5,title:'CAMPO',subtitle:'ACESSOS RURAIS'},
@@ -303,6 +352,9 @@
       {id:'police-west',kind:'house',point:'policeWest',w:9,d:7,margin:1.4},
       {id:'fire-station',kind:'house',point:'fireStation',w:9,d:7,margin:1.4},
       {id:'cabin',kind:'house',point:'cabin',w:9,d:7,margin:1.2},
+      {id:'civil-snow-home-0',kind:'civil-home',x:-12,z:202,w:9,d:7,margin:1.0},
+      {id:'civil-snow-home-1',kind:'civil-home',x:-36,z:202,w:9,d:7,margin:1.0},
+      {id:'civil-snow-home-2',kind:'civil-home',x:-60,z:202,w:9,d:7,margin:1.0},
       {id:'stadium',kind:'sport',point:'sports',w:62,d:43,margin:.5},
       {id:'football-field',kind:'sport-inner',point:'sports',w:42,d:18,margin:0,inside:'stadium'},
       {id:'volley',kind:'sport',point:'volley',w:14,d:22,margin:.6},
@@ -318,7 +370,7 @@
       {id:'giant-gate',kind:'challenge',point:'giantGate',w:10,d:2,margin:1.0},
       {id:'mini-tunnel',kind:'challenge',point:'miniTunnel',w:8,d:6,margin:1.0},
       {id:'crouch-tunnel',kind:'challenge',point:'crouchTunnel',w:8,d:5,margin:1.0},
-      {id:'construction-zone',kind:'construction',point:'construction',w:36,d:32,margin:0,allowRoadOverlap:false},
+      {id:'construction-zone',kind:'construction',point:'construction',w:36,d:30.5,margin:0,allowRoadOverlap:false},
       {id:'ottovias-operations',kind:'transport',point:'ottoviasOperations',w:15,d:9,margin:1.0},
       {id:'metro-lake',kind:'transport',point:'metroLake',w:4.6,d:4.6,margin:.4,allowedRoads:['via-floresta-norte']},
       {id:'ottovias-footbridge',kind:'transport',x:0,z:46,w:28,d:10,margin:.2,allowedRoads:['avenida-central-ns'],allowedHighways:['ottovias-urban']}
@@ -332,13 +384,13 @@
   function otthiHomeLotIndex(){let hash=2166136261;for(const char of otthiHomeIdentity()){hash^=char.charCodeAt(0);hash=Math.imul(hash,16777619);}return(hash>>>0)%OTTHI_PERSONAL_HOME_LOTS.length;}
   function otthiPersonalHomeLot(){const base=OTTHI_PERSONAL_HOME_LOTS[otthiHomeLotIndex()]||OTTHI_PERSONAL_HOME_LOTS[0],north=base.z<38;return{index:otthiHomeLotIndex(),home:{x:base.x,z:base.z},spawn:{x:base.x,z:base.z+5.2},garage:{x:Math.abs(base.x)<20?Math.sign(base.x)*23:Math.abs(base.x)===22?Math.sign(base.x)*25:base.x,z:base.z+(north?13:-13)}};}
   function v704PersonalHomeLotAt(x,z,margin=0){return OTTHI_PERSONAL_HOME_LOTS.some(lot=>Math.abs(Number(x)-lot.x)<=5.2+margin&&Math.abs(Number(z)-lot.z)<=4.3+margin);}
-  function worldLayoutPoint(id,fallback={x:0,z:0}){if(id==='home'||id==='spawn'||id==='homeGarage'){const personal=otthiPersonalHomeLot();return{...(id==='home'?personal.home:id==='spawn'?personal.spawn:personal.garage)};}const p=WORLD_LAYOUT_V704.points[id];return p?{x:Number(p.x),z:Number(p.z)}:{x:Number(fallback.x||0),z:Number(fallback.z||0)};}
-  function worldLayoutRect(id){const zone=WORLD_LAYOUT_V704.zones[id];return zone?{...zone}:null;}
+  function worldLayoutPoint(id,fallback={x:0,z:0}){if(typeof inRioMap==='function'&&inRioMap()){if(id==='workshop')return {...RIO_WORKSHOP};if(id==='farm')return {...RIO_FARM};if(id==='playground'){const park=rioSiteByKey('parque-da-represa');return {x:park.entry[0],z:park.entry[1]};}if(id==='repairParking')return {x:RIO_WORKSHOP.x+11,z:RIO_WORKSHOP.z+2};}if(id==='home'||id==='spawn'||id==='homeGarage'){const personal=otthiPersonalHomeLot();return{...(id==='home'?personal.home:id==='spawn'?personal.spawn:personal.garage)};}const p=WORLD_LAYOUT_V704.points[id];return p?{x:Number(p.x),z:Number(p.z)}:{x:Number(fallback.x||0),z:Number(fallback.z||0)};}
+  function worldLayoutRect(id){if(typeof rioCompactWorld==='function'&&rioCompactWorld()&&typeof RIO_COMPACT_LAKES!=='undefined'){const lake=RIO_COMPACT_LAKES.find(l=>l.id===id);if(lake)return {...lake};}const zone=WORLD_LAYOUT_V704.zones[id];return zone?{...zone}:null;}
   function worldLayoutStructure(id){const item=WORLD_LAYOUT_V704.structures.find(entry=>entry.id===id);if(!item)return null;const p=item.point?worldLayoutPoint(item.point):item;return{...item,x:Number(item.x??p.x),z:Number(item.z??p.z)};}
   function v704RectOverlap(a,b,margin=0){return Math.abs(Number(a.x)-Number(b.x))<(Number(a.w)+Number(b.w))/2+margin&&Math.abs(Number(a.z)-Number(b.z))<(Number(a.d)+Number(b.d))/2+margin;}
   function v704PointInRect(point,rect,margin=0){return Math.abs(Number(point.x)-Number(rect.x))<=Number(rect.w)/2+margin&&Math.abs(Number(point.z)-Number(rect.z))<=Number(rect.d)/2+margin;}
   function v704RoadFootprint(road,includeSidewalk=true){const side=includeSidewalk?2.7:0;return{...road,w:Number(road.w)+(Number(road.w)>=Number(road.d)?0:side),d:Number(road.d)+(Number(road.w)>=Number(road.d)?side:0)};}
-  function v704WorldBounds(){return WORLD_LAYOUT_V704.bounds;}
+  function v704WorldBounds(){return typeof inRioMap==='function'&&typeof inRioMap==='function'&&inRioMap()?rioMap.data.bounds:WORLD_LAYOUT_V704.bounds;}
   function v704WorldSize(){const b=v704WorldBounds();return{w:b.maxX-b.minX,d:b.maxZ-b.minZ};}
   function v704ClampWorldPoint(x,z,margin=1){const b=v704WorldBounds();return{x:Math.max(b.minX+margin,Math.min(b.maxX-margin,Number(x)||0)),z:Math.max(b.minZ+margin,Math.min(b.maxZ-margin,Number(z)||0))};}
   function worldRoadBridgeHeightAt(x,z){for(const b of WORLD_LAYOUT_V704.roadBridges||[]){const d=Math.abs(x-b.x);if(d<=b.length/2&&Math.abs(z-b.z)<=b.width/2)return b.deckHeight*Math.min(1,(b.length/2-d)/((b.length-b.deckLength)/2));}return null;}
@@ -361,8 +413,11 @@
     }
     return false;
   }
-  function v704HighwayIntersectsRect(highwayId,rect,margin=0){for(const seg of v704HighwaySegments().filter(x=>x.highwayId===highwayId)){const width=seg.width/2+seg.shoulder+margin,len=Math.hypot(seg.b.x-seg.a.x,seg.b.z-seg.a.z),steps=Math.max(2,Math.ceil(len/1.25));for(let i=0;i<=steps;i++){const t=i/steps,p={x:seg.a.x+(seg.b.x-seg.a.x)*t,z:seg.a.z+(seg.b.z-seg.a.z)*t};if(v704PointInRect(p,rect,width))return true;}}return false;}
+  function v704HighwayIntersectsRect(highwayId,rect,margin=0){for(const seg of v704HighwaySegments().filter(x=>x.highwayId===highwayId)){const width=seg.width/2+seg.shoulder+margin;
+    if(Math.max(seg.a.x,seg.b.x)+width<rect.x-rect.w/2||Math.min(seg.a.x,seg.b.x)-width>rect.x+rect.w/2||Math.max(seg.a.z,seg.b.z)+width<rect.z-rect.d/2||Math.min(seg.a.z,seg.b.z)-width>rect.z+rect.d/2)continue;
+    const len=Math.hypot(seg.b.x-seg.a.x,seg.b.z-seg.a.z),steps=Math.max(2,Math.ceil(len/1.25));for(let i=0;i<=steps;i++){const t=i/steps,p={x:seg.a.x+(seg.b.x-seg.a.x)*t,z:seg.a.z+(seg.b.z-seg.a.z)*t};if(v704PointInRect(p,rect,width))return true;}}return false;}
   function v704RoadAt(x,z,margin=0,includeSidewalk=false){
+    if(typeof inRioMap==='function'&&inRioMap())return rioRoadAt(x,z,margin+(includeSidewalk?.7:0),s=>!s.pedestrian||includeSidewalk);
     const px=Number(x),pz=Number(z),side=includeSidewalk?2.7:0;
     // Same inclusive footprints, without allocating a point and spreading an
     // entire road object for every candidate at every traffic physics step.
@@ -371,16 +426,32 @@
   }
   function v704SafeSignPoint(x,z,rotationY=0){
     const base={x:Number(x),z:Number(z)},half=1.08,alongX=Math.cos(rotationY)*half,alongZ=-Math.sin(rotationY)*half,normalX=Math.sin(rotationY),normalZ=Math.cos(rotationY);
-    const clear=point=>![{x:point.x,z:point.z},{x:point.x+alongX,z:point.z+alongZ},{x:point.x-alongX,z:point.z-alongZ}].some(sample=>v704RoadAt(sample.x,sample.z,.38,true));
+    // A sign's whole board must stay out of buildings, not only its pole.
+    const bounds=v704WorldBounds(),protectedRects=v704ProtectedRectangles().filter(r=>!r.id?.startsWith('rio-compact-track-'));
+    const clear=point=>{
+      const samples=[-1,-.5,0,.5,1].map(t=>({x:point.x+alongX*t,z:point.z+alongZ*t}));
+      if(samples.some(p=>p.x<bounds.minX+.38||p.x>bounds.maxX-.38||p.z<bounds.minZ+.38||p.z>bounds.maxZ-.38||v704RoadAt(p.x,p.z,.38,true)))return false;
+      // Conservative full-board AABB prevents crossing a wall between samples.
+      const board={x:point.x,z:point.z,w:2*Math.abs(alongX)+.76,d:2*Math.abs(alongZ)+.76};
+      return !protectedRects.some(r=>v704RectOverlap(board,r,Math.max(0,Number(r.margin)||0)));
+    };
     if(clear(base))return base;
     for(const distance of [1.5,2.4,3.4,4.6,6,7.5,9,11,14])for(const side of [1,-1]){const candidate={x:base.x+normalX*distance*side,z:base.z+normalZ*distance*side};if(clear(candidate))return candidate;}
     /* Em cruzamentos, mover somente pela normal pode cair sobre a via transversal. */
     const tangentX=Math.cos(rotationY),tangentZ=-Math.sin(rotationY);for(const distance of [4.6,6,7.5,9,11,14])for(const side of [1,-1])for(const tangentSide of [1,-1]){const candidate={x:base.x+normalX*distance*side+tangentX*distance*tangentSide,z:base.z+normalZ*distance*side+tangentZ*distance*tangentSide};if(clear(candidate))return candidate;}
-    return{x:base.x+normalX*14,z:base.z+normalZ*14};
+    // If the near verge is occupied, find the nearest clear place rather than
+    // unconditionally moving the sign into the next house.
+    for(const distance of [16,18,20,24,28,32,40,48,64])for(let i=0;i<32;i++){
+      const angle=i*Math.PI/16,candidate={x:base.x+Math.sin(angle)*distance,z:base.z+Math.cos(angle)*distance};
+      if(clear(candidate))return candidate;
+    }
+    console.warn('[OTTHI SIGN] No clear location found',base);
+    return base;
   }
   function v704ZoneAt(x,z,margin=0){return Object.values(WORLD_LAYOUT_V704.zones).filter(zone=>v704PointInRect({x,z},zone,margin)).map(zone=>zone.id);}
   function v704ConstructionAt(x,z,margin=0){return v704PointInRect({x,z},WORLD_LAYOUT_V704.zones.construction,-Math.abs(margin));}
-  function v704ProtectedRectangles(){return [{id:'civil-airport',x:91,z:-188,w:132,d:68,margin:.3},{id:'balloon-launch',x:-66,z:89,w:12,d:12,margin:.3},...WORLD_LAYOUT_V704.structures.filter(item=>item.kind!=='sport-inner'&&item.kind!=='construction').map(item=>worldLayoutStructure(item.id))];}
+  const compactRioReservations=compactRioLayout?[...compactRioLayout.lots.map(rioCompactLotRect),...compactRioLayout.lots.map(rioCompactPoolReservation).filter(Boolean),...rioCompactCourseReservations(),...RIO_COMPACT_LAKES.map(l=>({...l,id:'rio-compact-lake-'+l.id}))]:[];
+  function v704ProtectedRectangles(){return [{id:'civil-airport',x:91,z:-188,w:132,d:68,margin:.3},{id:'balloon-launch',x:-66,z:89,w:12,d:12,margin:.3},...WORLD_LAYOUT_V704.structures.filter(item=>item.kind!=='sport-inner'&&item.kind!=='construction').map(item=>worldLayoutStructure(item.id)),...rioProtectedRects,...compactRioReservations];}
   function v704ReservedAt(x,z,margin=0){if(v704RoadAt(x,z,margin,true))return true;return v704ProtectedRectangles().some(rect=>v704PointInRect({x,z},rect,Number(rect.margin||0)+margin));}
   function v704BuildAllowedAt(x,z,w=1.5,d=1.5){const zone=WORLD_LAYOUT_V704.zones.construction,rect={x,z,w,d};if(x-w/2<zone.x-zone.w/2||x+w/2>zone.x+zone.w/2||z-d/2<zone.z-zone.d/2||z+d/2>zone.z+zone.d/2)return false;if(WORLD_LAYOUT_V704.roads.some(road=>v704RectOverlap(rect,v704RoadFootprint(road,true),.25)))return false;return !(WORLD_LAYOUT_V704.highways||[]).some(highway=>v704HighwayIntersectsRect(highway.id,rect,.25));}
   function v704NearestConstructionSlot(index=0){const zone=WORLD_LAYOUT_V704.zones.construction,columns=6,spacingX=5,spacingZ=5,row=Math.floor(index/columns),column=index%columns;return{x:zone.x-zone.w/2+3+column*spacingX,z:zone.z-zone.d/2+3+row*spacingZ};}
@@ -405,7 +476,9 @@
     for(const item of structures.filter(s=>!['terrain'].includes(s.kind)))for(const hazard of water)if(v704RectOverlap(item,hazard,.1))problems.push({type:'structure-in-water',a:item.id,b:hazard.id});
     for(const path of WORLD_LAYOUT_V704.paths){const rect=v704PathRect(path);for(const structure of structures){if(['construction-zone'].includes(structure.id)||path.destination===structure.id)continue;const startInside=v704PointInRect({x:path.x1,z:path.z1},structure,.1),endInside=v704PointInRect({x:path.x2,z:path.z2},structure,.1);if(!startInside&&!endInside&&v704RectOverlap(rect,structure,.2))problems.push({type:'path-through-structure',a:path.id,b:structure.id});}}
     for(const sign of WORLD_LAYOUT_V704.signs||[]){const point=sign.kind==='highway'?v704HighwaySignPoint(sign):{x:Number(sign.x),z:Number(sign.z)};if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z)){problems.push({type:'sign-invalid',a:sign.id});continue;}if(point.x<bounds.minX||point.x>bounds.maxX||point.z<bounds.minZ||point.z>bounds.maxZ)problems.push({type:'sign-out-of-bounds',a:sign.id});if(sign.kind==='guide'){if(roads.some(road=>v704PointInRect(point,road,.18)))problems.push({type:'guide-sign-on-road',a:sign.id});for(const highway of WORLD_LAYOUT_V704.highways||[])if(v704HighwayIntersectsRect(highway.id,{x:point.x,z:point.z,w:.3,d:.3},.1))problems.push({type:'guide-sign-on-highway',a:sign.id,b:highway.id});for(const hazard of water)if(v704PointInRect(point,hazard,.2))problems.push({type:'guide-sign-in-water',a:sign.id,b:hazard.id});for(const structure of structures)if(structure.kind!=='construction'&&v704PointInRect(point,structure,.15))problems.push({type:'guide-sign-in-structure',a:sign.id,b:structure.id});}else if(sign.kind==='highway'){const highway=v704HighwayById(sign.highwayId);if(!highway)problems.push({type:'highway-sign-route-missing',a:sign.id,b:sign.highwayId});}}
-    return{version:704,passed:problems.length===0,problems,roads:roads.length,highways:(WORLD_LAYOUT_V704.highways||[]).length,structures:structures.length,zones:Object.keys(WORLD_LAYOUT_V704.zones).length,paths:WORLD_LAYOUT_V704.paths.length,signs:(WORLD_LAYOUT_V704.signs||[]).length};
+    const backdrops=WORLD_LAYOUT_V704.skyline.map(p=>({id:'backdrop-'+p.x+'-'+p.z,x:p.x,z:p.z,w:p.w+.3,d:p.d+1}));
+    problems.push(...v704BackdropAudit(backdrops,structures));
+    return{version:704,passed:problems.length===0,problems,roads:roads.length,highways:(WORLD_LAYOUT_V704.highways||[]).length,structures:structures.length,backdrops:backdrops.length,zones:Object.keys(WORLD_LAYOUT_V704.zones).length,paths:WORLD_LAYOUT_V704.paths.length,signs:(WORLD_LAYOUT_V704.signs||[]).length};
   }
   function v704ActualHouseRect(house){
     if(!house)return null;
@@ -419,6 +492,16 @@
     while(queue.length){const index=queue.shift(),node=nodes[index];if(v704RoadAt(node.x,node.z,.85,true))return true;for(const next of [node.peer,...nodes.map((other,otherIndex)=>otherIndex!==index&&Math.hypot(other.x-node.x,other.z-node.z)<=1.15?otherIndex:-1).filter(otherIndex=>otherIndex>=0)])if(!visited.has(next)){visited.add(next);queue.push(next);}}
     return false;
   }
+  function v704BackdropAudit(backdrops,structures){
+    const problems=[],roads=WORLD_LAYOUT_V704.roads.map(r=>v704RoadFootprint(r,true));
+    for(const p of backdrops){
+      for(const r of roads)if(v704RectOverlap(p,r,.65))problems.push({type:'backdrop-on-road',a:p.id,b:r.id});
+      for(const r of WORLD_LAYOUT_V704.highways)if(v704HighwayIntersectsRect(r.id,p,.65))problems.push({type:'backdrop-on-highway',a:p.id,b:r.id});
+      for(const s of structures)if(!['terrain','construction'].includes(s.kind)&&v704RectOverlap(p,s,.65))problems.push({type:'backdrop-on-structure',a:p.id,b:s.id});
+    }
+    for(let i=0;i<backdrops.length;i++)for(let j=i+1;j<backdrops.length;j++)if(v704RectOverlap(backdrops[i],backdrops[j],.65))problems.push({type:'backdrop-overlap',a:backdrops[i].id,b:backdrops[j].id});
+    return problems;
+  }
   function v704RuntimeWorldAudit(){
     const problems=[],roads=WORLD_LAYOUT_V704.roads.map(road=>v704RoadFootprint(road,true)),protectedRects=v704ProtectedRectangles(),houses=(world?.houses||[]).map(v704ActualHouseRect).filter(Boolean),vehicles=world?.vehicles||[],hazards=world?.hazards||[];
     const add=(type,a,b='',detail='')=>problems.push({type,a:String(a||''),b:String(b||''),detail:String(detail||'')});
@@ -431,6 +514,8 @@
     const spawn=worldLayoutPoint('spawn');if(typeof positionBlockedForPlayer==='function'&&positionBlockedForPlayer(spawn.x,spawn.z,.42,{ignoreTraffic:true,allowWater:false}))add('spawn-blocked','spawn');
     const important=['sportsEntrance','footballEntrance','volleyEntrance','footvolleyEntrance','kartEntrance','farmEntrance','castleEntrance','mountainEntrance','constructionEntrance','ottoviasEntry','ottoviasOperationsAccess','ottoviasTollSouth','ottoviasTollField','ottoviasTollBeach'];for(const id of important){const p=worldLayoutPoint(id);if(typeof nearestRoadProjection==='function'){const projection=nearestRoadProjection(p),pathConnected=v704PathConnectedToRoad(p);if((!projection||projection.distance>18||projection.clear===false)&&!pathConnected)add('destination-inaccessible',id,'road-or-path',projection?`distance=${projection.distance.toFixed(1)}`:'no-projection');}}
     const names={};worldGroup?.traverse?.(object=>{const name=String(object.name||'');if(name)names[name]=(names[name]||0)+1;});for(const name of['OTTHI_V702_FARM','OTTHI_V702_MOUNTAIN','OTTHI_V704_SPORTS','OTTHI_V704_KART'])if((names[name]||0)>1)add('duplicate-world-system',name,String(names[name]));
-    const result={version:704,passed:problems.length===0,problems,houses:houses.length,vehicles:vehicles.length,colliders:world?.colliders?.length||0,hazards:hazards.length,interactables:world?.interactables?.length||0,at:Date.now()};world.layoutAuditRuntime=result;if(!result.passed)console.error('[OTTHI V704] auditoria geométrica do mundo real',problems);return result;
+    const backdrops=(world?.landmarks||[]).filter(g=>g.userData?.backdropFootprint).map(g=>({id:g.name,x:g.position.x,z:g.position.z,...g.userData.backdropFootprint}));
+    for(const p of v704BackdropAudit(backdrops,houses))add(p.type,p.a,p.b);
+    const result={version:704,passed:problems.length===0,problems,houses:houses.length,backdrops:backdrops.length,vehicles:vehicles.length,colliders:world?.colliders?.length||0,hazards:hazards.length,interactables:world?.interactables?.length||0,at:Date.now()};world.layoutAuditRuntime=result;if(!result.passed)console.error('[OTTHI V704] auditoria geométrica do mundo real',problems);return result;
   }
   window.OTTHI_WORLD_LAYOUT_V704={layout:WORLD_LAYOUT_V704,point:worldLayoutPoint,zone:worldLayoutRect,structure:worldLayoutStructure,staticAudit:v704StaticWorldAudit,runtimeAudit:v704RuntimeWorldAudit,audit:v704StaticWorldAudit,roadAt:v704RoadAt,highwayAt:v704HighwayAt,highwayById:v704HighwayById,highwaySignPoint:v704HighwaySignPoint,highwaySegments:v704HighwaySegments,reservedAt:v704ReservedAt,buildAllowedAt:v704BuildAllowedAt,constructionSlot:v704NearestConstructionSlot,zonesAt:v704ZoneAt,bounds:v704WorldBounds,clamp:v704ClampWorldPoint};

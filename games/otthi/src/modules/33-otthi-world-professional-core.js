@@ -52,7 +52,7 @@
     const repeat=options.repeat||[1,1];texture.repeat.set(Number(repeat[0]||1),Number(repeat[1]||1));
     texture.magFilter=options.nearest?THREE.NearestFilter:THREE.LinearFilter;
     texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;
-    texture.anisotropy=(renderer&&renderer.capabilities)?Math.min(Number(options.anisotropy||12),renderer.capabilities.getMaxAnisotropy()):4;
+    texture.anisotropy=(renderer&&renderer.capabilities)?Math.min(perf.mobile?(qualityTier()==='low'?1:2):Number(options.anisotropy||12),renderer.capabilities.getMaxAnisotropy()):4;
     if(options.color){if('colorSpace'in texture&&THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;else texture.encoding=THREE.sRGBEncoding;}
     return texture;
   }
@@ -63,11 +63,15 @@
     // neutral pixel until decoding finishes, and keep it if the request fails.
     const pixel=document.createElement('canvas');pixel.width=pixel.height=1;
     const context=pixel.getContext('2d');context.fillStyle=channel==='normal'?'rgb(128,128,255)':channel==='emissive'?'#000000':'#ffffff';context.fillRect(0,0,1,1);
-    const texture=new THREE.CanvasTexture(pixel);configureWorldTexture(texture,options);
-    new THREE.ImageLoader().load(worldPbrPath(pack,channel),image=>{
-      texture.image=image;configureWorldTexture(texture,options);texture.needsUpdate=true;registerVisualAsset(`world-texture:${key}`,texture,{type:'texture',status:'loaded',pack,channel});
-    },undefined,error=>{
+    const terrainBase=channel==='basecolor'&&['road','grass'].includes(pack);
+    // Keep the original terrain pattern during decode and on network failure.
+    const texture=terrainBase?canvasTexture(pack,pack==='road'?['#252d38','#3d4652']:['#348f32','#62c94e','#28762c','#91df63']):new THREE.CanvasTexture(pixel);configureWorldTexture(texture,options);
+    const installImage=(image,status='loaded')=>{
+      texture.image=image;configureWorldTexture(texture,options);texture.needsUpdate=true;registerVisualAsset(`world-texture:${key}`,texture,{type:'texture',status,pack,channel});
+    };
+    new THREE.ImageLoader().load(worldPbrPath(pack,channel),image=>installImage(image),undefined,error=>{
       otthiWorldRuntime.errors.push(`texture:${pack}:${channel}:${String(error?.message||'load')}`);updateVisualAsset(`world-texture:${key}`,{status:'fallback'});
+      if(terrainBase)new THREE.ImageLoader().load(OTTHI_VISUAL_ASSETS.textures[pack],image=>installImage(image,'fallback-original'),undefined,()=>{});
     });
     configureWorldTexture(texture,options);texture.name=`OTTHI_WORLD_${pack}_${channel}`;otthiWorldRuntime.textures.set(key,texture);registerVisualAsset(`world-texture:${key}`,texture,{type:'texture',status:'loading',pack,channel});return texture;
   }
@@ -78,9 +82,13 @@
   function applyPbrPack(material,packName,options={}){
     if(!material||!packName)return material;
     const repeat=options.repeat||material.map?.repeat?.toArray?.()||[1,1];
-    material.normalMap=loadWorldTexture(packName,'normal',{repeat});
-    material.roughnessMap=loadWorldTexture(packName,'roughness',{repeat});
-    material.aoMap=loadWorldTexture(packName,'ao',{repeat});
+    // Econômica mobile: só basecolor. Normal/roughness/AO são 3 amostras
+    // extras por fragmento em tela cheia, sem ganho visível em tela pequena.
+    if(!(perf.mobile&&qualityTier()==='low')){
+      material.normalMap=loadWorldTexture(packName,'normal',{repeat});
+      material.roughnessMap=loadWorldTexture(packName,'roughness',{repeat});
+      material.aoMap=loadWorldTexture(packName,'ao',{repeat});
+    }
     if(options.replaceBase!==false)material.map=loadWorldTexture(packName,'basecolor',{repeat,color:true,nearest:!!options.nearest});
     if(options.emissive){material.emissiveMap=loadWorldTexture(packName,'emissive',{repeat});material.emissive=material.emissive||new THREE.Color(options.emissiveColor||0xffffff);material.emissiveIntensity=Number(options.emissiveIntensity||.18);}
     material.normalScale?.set?.(Number(options.normalScale||.6),Number(options.normalScale||.6));
@@ -104,7 +112,7 @@
       // r128 bounds describe the base geometry, not the distributed instances.
       // Material upgrades must preserve the visibility decisions made at creation.
       object.receiveShadow=true;object.frustumCulled=object.frustumCulled&&!object.isInstancedMesh&&object.userData?.criticalSurface!==true;
-      const list=Array.isArray(object.material)?object.material:[object.material];for(const material of list){if(!material)continue;material.dithering=true;if(material.map)configureWorldTexture(material.map,{repeat:material.map.repeat?.toArray?.()||[1,1],color:true});}
+      const list=Array.isArray(object.material)?object.material:[object.material];for(const material of list){if(!material)continue;material.dithering=!(perf.mobile&&qualityTier()==='low');if(material.map)configureWorldTexture(material.map,{repeat:material.map.repeat?.toArray?.()||[1,1],color:true});}
       count++;
     });
     otthiWorldRuntime.stats.enhancedMeshes=count;return count;

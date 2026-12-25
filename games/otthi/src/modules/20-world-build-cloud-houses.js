@@ -38,7 +38,7 @@
   }
   function buildWorld(){
     worldGroup=new THREE.Group();scene.add(worldGroup);
-    const worldSize=v704WorldSize(),ground=stableBox(worldSize.w+8,.3,worldSize.d+8,materials.grass,0,-.15,0,worldGroup,0);ground.receiveShadow=false;
+    const worldSize=v704WorldSize(),ground=stableBox(worldSize.w+8,.3,worldSize.d+8,materials.grass,0,-.15,0,worldGroup,0);ground.receiveShadow=false;ground.name='OTTHI_BASE_GROUND';ground.userData.alwaysVisible=true;world.baseGround=ground;
     createSkyDome();scene.background=new THREE.Color(0x79cfff);scene.fog=new THREE.Fog(0xbce8ff,235,560);
     const P=(id,fallback={x:0,z:0})=>worldLayoutPoint(id,fallback),L=WORLD_LAYOUT_V704;
 
@@ -82,7 +82,7 @@
     if(typeof createPlayerGarageWorld==='function')createPlayerGarageWorld();
     const mine=P('mine'),well=P('well'),foundry=P('foundry');createGoldMine(mine.x,mine.z);createVillageWell(well.x,well.z);createGoldFoundry(foundry.x,foundry.z);
 
-    createFenceLine(-36,26,-15,26,9);createFenceLine(15,26,36,26,9);for(const p of [[-9,9],[9,9],[-33,8],[33,8],[-10,-7],[10,-7]])createLamp(p[0],p[1]);
+    createFenceLine(-36,26,-15,26,9);createFenceLine(15,26,36,26,9);for(const p of [[-11.5,11.5],[11.5,11.5],[-33,11.5],[33,11.5],[-11.5,-11.5],[11.5,-11.5]])createLamp(p[0],p[1]);
 
     // NPCs and their routes stay on pavements/roads from the master graph.
     const nino=createNPC('nino','Nino',4,3,0xffd84d,4),luna=createNPC('luna','Luna',-22,8,0xff72b6,4),teo=createNPC('teo','Teo',22,7,0x54c7ff,4),bia=createNPC('bia','Bia',-10,-10,0x8ee15c,3),maya=createNPC('maya','Maya',68,42,0xa66bff,3),clara=createNPC('clara','Clara',-66,-10,0xf0b62d,2),rafa=createNPC('rafa','Rafa',66,-10,0x2f7fd8,2),davi=createNPC('davi','Davi',66,-60,0xe54843,2),leo=createNPC('leo','Leo',34,58,0x38a66a,2);
@@ -111,7 +111,9 @@
 
     // Circuito de plataformas deslocado para uma área própria, sem ocupar o kartódromo.
     const circuit=P('platformCircuit'),coords=[[-16,0,15],[-10,1.2,10],[-4,2.3,5],[2,3.5,0],[8,4.6,-5],[14,5.8,-10]].map(([dx,y,dz])=>[circuit.x+dx,y,circuit.z+dz]);coords.forEach(([x,y,z],i)=>{createPlatform(x,y+.5,z,3.2,3.2,i%2?0x7a4ed0:0x3e9fd8);createCrystal(x,y+1.7,z,i===coords.length-1);});world.secretChest=createChest('secret',circuit.x+16,circuit.z-13,true);
-    const castle=P('castle');createRoyalCastle(castle.x,castle.z);
+    const castle=P('castle');
+    if(typeof rioCompactWorld==='function'&&rioCompactWorld())buildCompactRio();
+    else createRoyalCastle(castle.x,castle.z);
     createEnemy('slime',48,-25);createEnemy('slime',58,-32);createEnemy('bat',72,-43);createEnemy('golem',82,48);createEnemy('slime',108,58);
     for(const p of [[12,1,-2],[-14,1,-8],[36,1,-15],[-45,1,18],[-63,1,-35],[78,1,15],[95,1,-20]])createCrystal(...p);
     registerInteractable({id:'bridge-repair',type:'repair',icon:'🛠',label:'Consertar/inspecionar ponte',x:-12,z:47,radius:3.2,action:repairBridge});createChest('village',8,-5,false);createChest('forest',-82,-50,false);

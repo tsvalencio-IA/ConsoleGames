@@ -1,6 +1,6 @@
 /** One mission director for the present civilian world: local solo and shared co-op. */
 // @otthi-module-body
- const civilMissions={ready:false,solo:null,shared:null,seq:0,waiters:new Map(),task:null,room:'',snapshotKey:'',authority:'',hudKey:'',lastSave:0,routeKey:'',syncingRoute:false};
+ const civilMissions={ready:false,solo:null,shared:null,seq:0,waiters:new Map(),task:null,starting:false,room:'',snapshotKey:'',authority:'',hudKey:'',lastSave:0,routeKey:'',syncingRoute:false};
  function civilNetUid(){return String(window.OTTHOS_RTDB?.uid||sharedWorldOwnId());}
  function civilSoloUid(){return String(window.OTTHOS_RTDB?.uid||state.account?.accountId||state.profile?.playerId||'local');}
  function civilOnline(){return !!window.OTTHOS_RTDB?.connected?.()&&!!window.OTTHOS_RTDB?.uid&&multiplayerV2Enabled();}
@@ -67,17 +67,72 @@
  function civilAvailableTarget(current=civilCurrent()){
   if(!current)return null;const p=current.book.progress(current.r.id,current.uid);if(!p?.step||p.count>=p.quota)return null;
   if(p.step.requiresRide&&!p.record.rides[current.uid]?.[p.step.requiresRide]){const station=p.step.requiresRide==='cable-up'?'base':'top';return{id:'civil-cable-boarding',label:'Embarcar na '+CIVIL_CABLE[station].label,name:'Teleférico · embarque',...CIVIL_CABLE[station],x:CIVIL_CABLE[station].x+3.2,z:CIVIL_CABLE[station].z+3.4,boarding:true};}
-  for(const id of p.step.targets){const token=`${p.record.phase}:${p.step.sharedSubjects?'team':current.uid}:${id}`;if(!p.record.tokens[token])return civilSubject(id,current.uid);}return null;
+  for(const id of p.step.targets){const token=`${p.record.phase}:${p.step.sharedSubjects?'team':current.uid}:${id}`;if(!p.record.tokens[token]){const target=civilSubject(id,current.uid);if(target&&Number.isFinite(target.x)&&Number.isFinite(target.z))return target;}}return null;
+ }
+ // The photo follows the balloon's real body, including any unvisited nearby
+ // panorama. GPS may keep its suggested order without hiding another valid stop.
+ function civilNearbyFlightTarget(current=civilCurrent()){
+  const p=current&&current.book.progress(current.r.id,current.uid);if(!p?.step?.vehicle||!otGames.active||otGames.mode!==p.step.vehicle||p.count>=p.quota)return null;
+  const actor=civilActor(current.uid);if(!actor)return null;
+  let target=null,distance=Infinity;
+  for(const id of p.step.targets){if(!current.book.eligible(current.r.id,current.uid,current.r.phase,id))continue;const point=civilSubject(id,current.uid);if(!point)continue;const d=Math.hypot(actor.x-point.x,actor.z-point.z);if(d<distance){target=point;distance=d;}}
+  return target;
+ }
+ function civilSyncTaskButton(current=civilCurrent()){
+  let button=document.getElementById('civil-mission-task');if(!button){button=document.createElement('button');button.id='civil-mission-task';button.type='button';button.className='btn primary';}
+  // Aircraft controls live above #game, whose children are intentionally hidden
+  // while piloting. Move this same action into that active layer and back.
+  const host=otGames.active&&otGames.ui?otGames.ui:document.getElementById('game');if(button.parentNode!==host)host.append(button);
+  const p=current&&current.book.progress(current.r.id,current.uid),flying=!!(otGames.active&&p?.step?.vehicle===otGames.mode),target=flying?civilNearbyFlightTarget(current):civilAvailableTarget(current),focus=otGamesFocus(),near=!!target&&Math.hypot(focus.x-target.x,focus.z-target.z)<(target.radius||3.4)+.5;
+  button.hidden=!current||current.r.status!=='active'||!near||!!target?.boarding||!!currentHouse||!!civilCommunity.ride||otGames.active&&!flying||!flying&&!!civilMissions.task;
+  const valid=flying&&target&&civilValidateTask(current.book,current.r.id,current.uid,current.r.phase,target.id),task=civilMissions.task;
+  button.disabled=!!civilMissions.starting||!!task||flying&&!valid;
+  const taskText=flying?task?.air?task.finishing?'Confirmando foto…':'Registrando · '+Math.min(99,Math.floor((airNow()-task.started)/task.duration*100))+'%':civilMissions.starting?'Preparando foto…':!civilTeamReady(current.r)?'Aguardando a dupla':!valid?'Suba · mínimo '+Number(target?.minAltitude||10)+' m':'📷 Tirar foto':p?.step?.action||'AÇÃO';
+  if(button.textContent!==taskText)button.textContent=taskText;
+  const taskTitle=flying?'Permaneça sobre o panorama enquanto a foto é registrada. Atalho: F.':'';if(button.title!==taskTitle)button.title=taskTitle;if(flying){if(button.getAttribute('aria-keyshortcuts')!=='F')button.setAttribute('aria-keyshortcuts','F');}else if(button.hasAttribute('aria-keyshortcuts'))button.removeAttribute('aria-keyshortcuts');
+  button.onclick=()=>civilTaskAt(target?.id);return button;
+ }
+ function civilTriggerFlightPhoto(){
+  if(!otGames.active||otGames.mode!=='balloon'||paused||!running||!els.modal.hidden)return false;
+  const button=civilSyncTaskButton();if(button.hidden||button.disabled)return false;button.click();return true;
+ }
+ window.addEventListener('keydown',event=>{
+  if(!otGames.active||otGames.mode!=='balloon'||event.code!=='KeyF'||event.target.closest?.('input,select,textarea,[contenteditable="true"]'))return;
+  event.preventDefault();event.stopImmediatePropagation();if(!event.repeat)civilTriggerFlightPhoto();
+ },true);
+ const civilFlightHudBefore=otGamesUpdateHUD;otGamesUpdateHUD=function(...args){
+  const result=civilFlightHudBefore(...args),current=civilCurrent(),p=current&&current.book.progress(current.r.id,current.uid);
+  if(otGames.active&&otGames.mode==='balloon'&&current?.r.status==='active'&&p?.definition){
+   const message=otGames.ui?.querySelector('.ot-games-mission');if(message)message.textContent=!civilTeamReady(current.r)?'Aguardando a dupla reconectar. Progresso preservado.':p.count>=p.quota?'Sua parte foi registrada. Aguardando a dupla.':p.step?.vehicle?'📷 '+p.step.title+' · '+p.count+'/'+p.quota+' · F ou Tirar foto no panorama':p.step?.title||p.definition.title;
+  }return result;
+ };
+ function civilAuditCatalog(definitions,difficulties,resolve,legacy){
+  return Object.entries(definitions).map(([id,d])=>({id,title:d.title,description:d.description,reward:d.reward,offered:id!=='rio-avenidas'||legacy,coop:!d.soloOnly,steps:d.steps.map(step=>{
+   const targets=[...new Set(step.targets||[])].map(id=>{const p=resolve(id);return{id,registered:!!p&&Number.isFinite(p.x)&&Number.isFinite(p.z),x:Number.isFinite(p?.x)?p.x:null,z:Number.isFinite(p?.z)?p.z:null};});
+   const available=targets.filter(t=>t.registered).length,quotas=Object.fromEntries(Object.keys(difficulties).map(k=>[k,typeof step.quota==='number'?step.quota:step.quota?.[k]??0])),issues=[];
+   if(!step.title||!step.action)issues.push('Instrução ou ação ausente');
+   if(targets.some(t=>!t.registered))issues.push('Alvo ausente ou sem coordenadas');
+   for(const [k,q] of Object.entries(quotas)){if(!Number.isInteger(q)||q<1||q>available)issues.push('Cota individual inviável: '+k);if(!d.soloOnly&&step.sharedSubjects&&q*2>available)issues.push('Cota da dupla inviável: '+k);}
+   return{id:step.id,title:step.title,action:step.action,vehicle:step.vehicle||null,ride:step.requiresRide||null,quotas,targets,issues};
+  })}));
+ }
+ function civilMissionAudit(){
+  if(!civilMissions.ready)return{ready:false,missions:[]};
+  const p=civilAvailableTarget();
+  return{ready:true,missions:civilAuditCatalog(OTCivilMissionCore.definitions,OTCivilMissionCore.difficulties,id=>civilSubject(id),legacyRegionalLayout),target:p?{id:p.id,x:p.x,z:p.z,radius:p.radius||3.4,boarding:!!p.boarding,label:p.label||p.name||p.id}:null};
  }
  function civilMissionLocation(){const p=civilAvailableTarget();return p?{...p,id:'civil-objective',name:p.label||p.name,label:p.label||p.name,navX:p.x,navZ:p.z,icon:p.icon||'🤝',group:'Missão atual',description:civilCurrent()?.book.progress(civilCurrent().r.id,civilCurrent().uid)?.step?.title||''}:null;}
- function civilRoute(force=false){const c=civilCurrent(),p=civilMissionLocation(),key=c?.r.id+':'+c?.r.phase+':'+p?.label;if(!p||!state.civilWorld.routeEnabled)return;if(force||key!==civilMissions.routeKey){civilMissions.routeKey=key;civilMissions.syncingRoute=true;setWaypoint('civil-objective');civilMissions.syncingRoute=false;}}
+ function civilRoute(force=false){const c=civilCurrent(),p=civilMissionLocation(),key=c?.r.id+':'+c?.r.phase+':'+p?.label+':'+Math.round(p?.x||0)+','+Math.round(p?.z||0);if(!p||!state.civilWorld.routeEnabled)return;if(force||key!==civilMissions.routeKey){civilMissions.routeKey=key;civilMissions.syncingRoute=true;setWaypoint('civil-objective');civilMissions.syncingRoute=false;}}
  const civilClearWaypointBefore=clearWaypoint;clearWaypoint=function(...args){if(!civilMissions.syncingRoute&&state.civilWorld&&state.waypoint?.id==='civil-objective')state.civilWorld.routeEnabled=false;return civilClearWaypointBefore(...args);};
  const civilLocationsBefore=worldExploreLocations;worldExploreLocations=function(){const p=civilMissionLocation();return[...civilLocationsBefore(),...(p?[p]:[])];};
  function updateCivilHUD(){
   if(!civilMissions.ready)return;const c=civilCurrent(),p=c&&c.book.progress(c.r.id,c.uid),def=p?.definition,step=p?.step;
-  els.missionChapter.textContent=c?c.r.mode==='coop'?'MISSÃO COOPERATIVA':'MISSÃO INDIVIDUAL':'VIVER E EXPLORAR';els.missionTitle.textContent=def?def.icon+' '+def.title:'Nosso Mundo OT';
-  els.missionStep.textContent=!c?'Escolha uma aventura, visite os vizinhos ou explore o mapa.':c.r.status==='lobby'?'Aguardando a dupla ficar pronta.':c.r.status==='completed'?'Aventura concluída. Toque para escolher a próxima.':!civilTeamReady(c.r)?'Aguardando o outro jogador reconectar. Progresso preservado.':step?p.count>=p.quota?'Sua parte está concluída. Aguardando seu parceiro.':step.title+' · você '+p.count+'/'+p.quota:'Missão encerrada.';
-  els.missionFill.style.width=(c?c.r.status==='completed'?100:Math.round((c.r.phase+(p.quota?Math.min(1,p.count/p.quota):0))/(def?.steps.length||1)*100):0)+'%';els.missionCard.title='Missões individuais e cooperativas';els.missionCard.setAttribute('aria-label',els.missionTitle.textContent+'. '+els.missionStep.textContent);
+  const chapter=c?c.r.mode==='coop'?'MISSÃO COOPERATIVA':'MISSÃO INDIVIDUAL':'VIVER E EXPLORAR',title=def?def.icon+' '+def.title:'Nosso Mundo OT';
+  if(els.missionChapter.textContent!==chapter)els.missionChapter.textContent=chapter;if(els.missionTitle.textContent!==title)els.missionTitle.textContent=title;
+  const stepText=!c?'Escolha uma aventura, visite os vizinhos ou explore o mapa.':c.r.status==='lobby'?'Aguardando a dupla ficar pronta.':c.r.status==='completed'?'Aventura concluída. Toque para escolher a próxima.':!civilTeamReady(c.r)?'Aguardando o outro jogador reconectar. Progresso preservado.':step?p.count>=p.quota?'Sua parte está concluída. Aguardando seu parceiro.':step.title+' · você '+p.count+'/'+p.quota:'Missão encerrada.';
+  if(els.missionStep.textContent!==stepText)els.missionStep.textContent=stepText;
+  const width=(c?c.r.status==='completed'?100:Math.round((c.r.phase+(p.quota?Math.min(1,p.count/p.quota):0))/(def?.steps.length||1)*100):0)+'%';if(els.missionFill.style.width!==width)els.missionFill.style.width=width;
+  if(els.missionCard.title!=='Missões individuais e cooperativas')els.missionCard.title='Missões individuais e cooperativas';const label=title+'. '+stepText;if(els.missionCard.getAttribute('aria-label')!==label)els.missionCard.setAttribute('aria-label',label);
  }
  async function civilCreateMission(type,mode){
   if(!ensureCivilMissions())return;const old=civilCurrent();if(old&&['active','lobby'].includes(old.r.status)){toast('Conclua ou encerre a missão atual antes de escolher outra.','warn');return;}
@@ -87,7 +142,7 @@
  function openCivilMissions(tab='solo'){
   if(!ensureCivilMissions()){toast('O mundo está preparando os locais das missões. Aguarde um instante.','info');return;}
   tab=tab==='coop'?'coop':'solo';const definitions=OTCivilMissionCore.definitions,current=civilCurrent(),lobbies=Object.values(civilMissions.shared.data.records).filter(r=>r.mode==='coop'&&r.status==='lobby'&&Object.keys(r.members).length<2&&!r.members[civilNetUid()]);
-  openModal('Aventuras do nosso mundo',`<div class="civil-mission-tabs"><button class="btn ${tab==='solo'?'primary':''}" data-civil-tab="solo">INDIVIDUAIS</button><button class="btn ${tab==='coop'?'primary':''}" data-civil-tab="coop">COOPERATIVAS</button></div><p>${tab==='solo'?'Jogue no seu ritmo. Cada etapa acontece no mundo.':'Dupla online: os dois jogadores executam seus objetivos. Uma desconexão pausa a equipe.'}</p><label class="field"><span>Dificuldade</span><select data-civil-difficulty>${Object.entries(OTCivilMissionCore.difficulties).map(([id,d])=>`<option value="${id}" ${state.civilWorld.difficulty===id?'selected':''}>${d.label}</option>`).join('')}</select></label>${current&&['active','lobby'].includes(current.r.status)?'<button class="btn primary" data-civil-current>CONTINUAR MISSÃO ATUAL</button>':''}${tab==='coop'?`<section><h3>Duplas aguardando</h3>${lobbies.map(r=>`<button class="choice" data-civil-join="${r.id}"><b>${definitions[r.type].icon} ${definitions[r.type].title}</b><span>1/2 jogadores · entrar na equipe</span></button>`).join('')||'<p>Nenhuma dupla aguardando nesta sala. Crie uma abaixo.</p>'}</section>`:''}<div class="choice-grid civil-mission-cards">${Object.entries(definitions).map(([id,d])=>`<button class="choice" data-civil-create="${id}" data-civil-mode="${tab}"><b>${d.icon} ${d.title}</b><span>${d.region} · ${d.steps.length} etapas</span><small>${d.description}</small><em>${tab==='coop'?'CRIAR DUPLA ONLINE':'JOGAR INDIVIDUAL'}</em></button>`).join('')}</div>`,root=>{
+  openModal('Aventuras do nosso mundo',`<div class="civil-mission-tabs"><button class="btn ${tab==='solo'?'primary':''}" data-civil-tab="solo">INDIVIDUAIS</button><button class="btn ${tab==='coop'?'primary':''}" data-civil-tab="coop">COOPERATIVAS</button></div><p>${tab==='solo'?'Jogue no seu ritmo. Cada etapa acontece no mundo.':'Dupla online: os dois jogadores executam seus objetivos. Uma desconexão pausa a equipe.'}</p><label class="field"><span>Dificuldade</span><select data-civil-difficulty>${Object.entries(OTCivilMissionCore.difficulties).map(([id,d])=>`<option value="${id}" ${state.civilWorld.difficulty===id?'selected':''}>${d.label}</option>`).join('')}</select></label>${current&&['active','lobby'].includes(current.r.status)?'<button class="btn primary" data-civil-current>CONTINUAR MISSÃO ATUAL</button>':''}${tab==='coop'?`<section><h3>Duplas aguardando</h3>${lobbies.map(r=>`<button class="choice" data-civil-join="${r.id}"><b>${definitions[r.type].icon} ${definitions[r.type].title}</b><span>1/2 jogadores · entrar na equipe</span></button>`).join('')||'<p>Nenhuma dupla aguardando nesta sala. Crie uma abaixo.</p>'}</section>`:''}<div class="choice-grid civil-mission-cards">${Object.entries(definitions).filter(([id,d])=>(tab==='solo'||!d.soloOnly)&&(id!=='rio-avenidas'||legacyRegionalLayout)).map(([id,d])=>`<button class="choice" data-civil-create="${id}" data-civil-mode="${tab}"><b>${d.icon} ${d.title}</b><span>${d.region} · ${d.steps.length} etapas</span><small>${d.description}</small><em>${tab==='coop'?'CRIAR DUPLA ONLINE':'JOGAR INDIVIDUAL'}</em></button>`).join('')}</div>`,root=>{
    root.querySelectorAll('[data-civil-tab]').forEach(b=>b.onclick=()=>openCivilMissions(b.dataset.civilTab));root.querySelector('[data-civil-difficulty]').onchange=e=>{state.civilWorld.difficulty=e.target.value;civilPersist();};root.querySelectorAll('[data-civil-create]').forEach(b=>b.onclick=()=>civilCreateMission(b.dataset.civilCreate,b.dataset.civilMode));root.querySelector('[data-civil-current]')?.addEventListener('click',openCivilMissionDetails);root.querySelectorAll('[data-civil-join]').forEach(b=>b.onclick=async()=>{if(await civilCommand('join',{id:b.dataset.civilJoin})){state.civilWorld.activeId=b.dataset.civilJoin;state.civilWorld.mode='coop';state.civilWorld.routeEnabled=true;civilPersist();openCivilMissionDetails();}});
   });
  }
@@ -101,21 +156,61 @@
   if(!running)return;openModal('OT GAMES · nosso mundo',worldExploreDirectoryHtml()+'<div class="modal-actions"><button class="btn primary" data-civil-missions>MISSÕES INDIVIDUAIS E COOP</button><button class="btn" data-civil-family>FAMÍLIA</button><button class="btn" data-civil-map>MAPA E GPS</button></div>',root=>{worldExploreBindDirectory(root);root.querySelector('[data-civil-missions]').onclick=()=>openCivilMissions();root.querySelector('[data-civil-family]').onclick=()=>{closeModal();window.OTTHI_FAMILY.open();};root.querySelector('[data-civil-map]').onclick=()=>{closeModal();openMap();};});
  }
  async function civilTaskAt(subject){
-  if(!ensureCivilMissions())return;const c=civilCurrent(),target=civilSubject(subject,c?.uid);if(!c||c.r.status!=='active'){openCivilMissions();return;}const p=c.book.progress(c.r.id,c.uid);if(!p.step?.targets.includes(subject)){toast('Este lugar faz parte de outra etapa. Abra a missão para ver o objetivo atual.','info',2600);return;}if(!civilValidateTask(c.book,c.r.id,c.uid,c.r.phase,subject)){toast(p.step.vehicle?'Aproxime-se do ponto voando de balão, acima das árvores.':'Aproxime-se a pé do objetivo e aguarde sua dupla, se estiver online.','warn',3200);return;}if(civilMissions.task||characterActivities.session)return;
-  const data={id:c.r.id,phase:c.r.phase,subject};if(!await civilCommand('begin',data)){toast('Este objetivo já foi usado ou aguarda outra etapa da equipe.','info');return;}closeModal();const duration=OTCivilMissionCore.difficulties[c.r.difficulty].holdMs+180;
+  if(!ensureCivilMissions())return;const c=civilCurrent(),target=civilSubject(subject,c?.uid);if(!c||c.r.status!=='active'){openCivilMissions();return;}const p=c.book.progress(c.r.id,c.uid);if(!p.step?.targets.includes(subject)){toast('Este lugar faz parte de outra etapa. Abra a missão para ver o objetivo atual.','info',2600);return;}if(!civilValidateTask(c.book,c.r.id,c.uid,c.r.phase,subject)){toast(p.step.vehicle?'Aproxime-se do ponto voando de balão, acima das árvores.':'Aproxime-se a pé do objetivo e aguarde sua dupla, se estiver online.','warn',3200);return;}if(civilMissions.starting||civilMissions.task||characterActivities.session)return;
+  const data={id:c.r.id,phase:c.r.phase,subject};let accepted=false;civilMissions.starting=true;try{accepted=await civilCommand('begin',data);}finally{civilMissions.starting=false;}if(!accepted){toast('Este objetivo já foi usado ou aguarda outra etapa da equipe.','info');return;}const active=civilCurrent();if(!active||active.r.id!==data.id||active.r.phase!==data.phase||!civilValidateTask(active.book,data.id,active.uid,data.phase,subject)){civilCommand('cancel-task',data).catch(()=>{});return;}closeModal();const duration=OTCivilMissionCore.difficulties[c.r.difficulty].holdMs+180;
   if(otGames.active){civilMissions.task={...data,air:true,started:airNow(),duration};return;}
-  const kind=subject.startsWith('fire-training')?'civil-hose':subject.startsWith('crossing-cone')?'civil-cone':subject==='crossing-neighbor'?'civil-escort':subject.startsWith('beach-litter')?'civil-pickup':'civil-deliver',point=kind==='civil-escort'?{x:309,z:46}:{x:player.x,z:player.z},pose={x:point.x,y:groundHeightAt(point.x,point.z),z:point.z,yaw:Math.atan2(target.x-player.x,target.z-player.z)};
-  const started=beginCharacterActivity(kind,{target:point,pose,commit:()=>{civilCommand('finish',data).then(ok=>{if(!ok)toast('A etapa não foi confirmada. O progresso anterior continua salvo.','warn');});civilMissions.task=null;return true;}});
+  const kind=c.r.type==='rio-avenidas'?'rio-landmark':subject.startsWith('fire-training')?'civil-hose':subject.startsWith('crossing-cone')?'civil-cone':subject==='crossing-neighbor'?'civil-escort':subject.startsWith('beach-litter')?'civil-pickup':'civil-deliver',point=kind==='civil-escort'?{x:309,z:46}:{x:player.x,z:player.z},pose={x:point.x,y:groundHeightAt(point.x,point.z),z:point.z,yaw:Math.atan2(target.x-player.x,target.z-player.z)};
+  // Do not acknowledge the animation before the mission authority confirms it.
+  const started=beginCharacterActivity(kind,{target:point,pose,commit:()=>{
+    const task=civilMissions.task;
+    if(task?.id===data.id&&task.phase===data.phase&&task.subject===data.subject){
+      task.animationDone=true;task.activityKind=kind;
+      // When the authoritative hold has already elapsed, confirm immediately.
+      // Otherwise updateCivilMissions will confirm after that clock catches up.
+      if(airNow()-task.started>=task.duration)civilConfirmFinishedTask(task);
+    }
+    return false;
+  }});
   if(started){characterActivities.session.duration=Math.max(duration/1000,kind==='civil-escort'?1.8:0);civilMissions.task={...data,air:false,started:airNow(),duration};}else civilCommand('cancel-task',data);
+ }
+ function civilConfirmFinishedTask(t){
+  if(t.finishing||civilMissions.task!==t)return;
+  t.finishing=true;
+  civilCommand('finish',t).then(async ok=>{
+    if(!ok){
+      const current=civilCurrent();
+      if(current?.r.id===t.id&&current.r.phase===t.phase)await civilCommand('cancel-task',t);
+      toast(t.air?'A foto não foi confirmada. Tente novamente no panorama.':'A etapa não foi confirmada. Tente novamente; o progresso anterior está salvo.','warn',2600);
+    }else{
+      if(!t.air){characterActivities.completed=(characterActivities.completed||0)+1;characterActivities.lastAction=t.activityKind;}
+      toast(t.air?'📷 Paisagem registrada!':'Ação concluída.','good',1400);
+    }
+  }).catch(()=>{
+    const current=civilCurrent();
+    if(current?.r.id===t.id&&current.r.phase===t.phase)civilCommand('cancel-task',t).catch(()=>{});
+    toast('Não foi possível confirmar a etapa. Tente novamente.','warn',2600);
+  }).finally(()=>{if(civilMissions.task===t)civilMissions.task=null;});
  }
  function updateCivilMissions(){
   if(!ensureCivilMissions())return;civilCheckRoom();civilApplyShared();civilPruneTransit();civilRebindSolo();const shared=civilMissions.shared.data,own=civilNetUid(),claim=shared.transit?.clients?.[own];
   if(claim&&!civilCommunity.ride){civilCommunity.ride={...claim};civilCommunity.waiting=null;clearMovementInputs();}
   const c=civilCurrent(),p=c&&c.book.progress(c.r.id,c.uid);if(c&&c.r.status==='completed'&&!state.civilWorld.rewardReceipts[c.r.id]){state.civilWorld.rewardReceipts[c.r.id]=Date.now();state.civilWorld.completedTypes[c.r.type]=(state.civilWorld.completedTypes[c.r.type]||0)+1;const amount=p.definition.reward+(c.r.difficulty==='hard'?50:0);addCoins(amount);addXP(50);awardMedal(p.definition.title);civilPersist();toast('Aventura concluída! +'+amount+' moedas.','good',4000);}
-  if(civilMissions.task){const t=civilMissions.task;if(!c||c.r.id!==t.id||!civilTeamReady(c.r)||!civilValidateTask(c.book,t.id,c.uid,t.phase,t.subject)||!t.air&&!characterActivities.session){civilCommand('cancel-task',t).catch(()=>{});if(characterActivities.session?.kind.startsWith('civil-'))stopCharacterActivity();civilMissions.task=null;}else if(t.air&&airNow()-t.started>=t.duration){civilMissions.task=null;civilCommand('finish',t).catch(()=>{});}}
+  if(civilMissions.task){
+    const t=civilMissions.task;
+    if(!t.finishing){
+      const same=!!c&&c.r.id===t.id&&c.r.phase===t.phase;
+      const valid=same&&civilTeamReady(c.r)&&civilValidateTask(c.book,t.id,c.uid,t.phase,t.subject);
+      if(!valid||!t.air&&!t.animationDone&&!characterActivities.session){
+        if(same)civilCommand('cancel-task',t).catch(()=>{});
+        if(characterActivities.session?.kind.startsWith('civil-'))stopCharacterActivity();
+        civilMissions.task=null;
+      }else if((t.air||t.animationDone)&&airNow()-t.started>=t.duration){
+        civilConfirmFinishedTask(t);
+      }
+    }
+  }
   for(const[id,mesh]of civilCommunity.props)if(id.startsWith('beach-litter-'))mesh.visible=!(c?.r.type==='beach'&&c.r.tokens['1:team:'+id]);
-  let button=document.getElementById('civil-mission-task');if(!button){button=document.createElement('button');button.id='civil-mission-task';button.className='btn primary';document.getElementById('game').append(button);}const target=civilAvailableTarget(c),near=!!target&&Math.hypot(otGamesFocus().x-target.x,otGamesFocus().z-target.z)<(target.radius||3.4)+.5;
-  button.hidden=!c||c.r.status!=='active'||!near||target.boarding||!!civilMissions.task||!!currentHouse||!!civilCommunity.ride;button.textContent=p?.step?.action||'AÇÃO';button.onclick=()=>civilTaskAt(target?.id);
+  civilSyncTaskButton(c);
   updateCivilHUD();if(c?.r.status==='active')civilRoute();
   if(airNow()-civilMissions.lastSave>8000){civilMissions.lastSave=airNow();civilPersist();}
  }
@@ -128,6 +223,6 @@
  evaluateMissions=function(){activeMission=null;if(civilMissions.ready)updateCivilHUD();};updateMissionHUD=updateCivilHUD;chapterNextDestination=()=>null;openObjectivesPanel=openCivilMissions;openCoopMissionCenter=()=>openCivilMissions('coop');updateCoopMissions=()=>{};coopMissionMapLocations=()=>[];activeCoopMission=()=>null;activeCoopRecord=()=>null;campaignOpen=openCivilWorldHub;
  Object.assign(window.OTTHI_COOP,{open:()=>openCivilMissions('coop'),active:()=>null,templates:()=>OTCivilMissionCore.definitions});window.OTTHI_CAMPAIGN.open=openCivilWorldHub;window.OT_GAMES.open=openCivilWorldHub;if(window.OTTHI_DESTINATIONS)window.OTTHI_DESTINATIONS.open=openCivilWorldHub;Object.assign(window.OTTHOS_TEST_API,{openJobCenter:openCivilMissions,openObjectivesPanel:openCivilMissions});
  Object.assign(CHARACTER_ACTIVITIES,{'civil-pickup':['Recolhendo para reciclagem',2],'civil-deliver':['Conversando e entregando',2],'civil-hose':['Usando a mangueira',2],'civil-cone':['Posicionando cone',2],'civil-escort':['Acompanhando a travessia',2]});
- window.OT_CIVIL_MISSIONS={open:openCivilMissions,details:openCivilMissionDetails,diagnostics:()=>({ready:civilMissions.ready,current:civilCurrent()?JSON.parse(JSON.stringify(civilCurrent().r)):null,solo:civilMissions.solo?.snapshot(),shared:civilMissions.shared?.snapshot(),task:civilMissions.task,team:civilCurrent()?civilTeamReady(civilCurrent().r):true,routeEnabled:state.civilWorld?.routeEnabled,definitions:OTCivilMissionCore.definitions})};
+ window.OT_CIVIL_MISSIONS={open:openCivilMissions,details:openCivilMissionDetails,audit:civilMissionAudit,diagnostics:()=>({ready:civilMissions.ready,current:civilCurrent()?JSON.parse(JSON.stringify(civilCurrent().r)):null,solo:civilMissions.solo?.snapshot(),shared:civilMissions.shared?.snapshot(),task:civilMissions.task,team:civilCurrent()?civilTeamReady(civilCurrent().r):true,routeEnabled:state.civilWorld?.routeEnabled,definitions:OTCivilMissionCore.definitions})};
 
  const civilMergeBefore=mergeCloudProgress;mergeCloudProgress=function(remote){const result=civilMergeBefore(remote);if(result&&civilMissions.ready){civilMissions.solo=new OTCivilMissionCore.CivilMissionBook(state.civilWorld.solo);civilRebindSolo();}return result;};

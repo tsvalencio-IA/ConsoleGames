@@ -6,7 +6,7 @@
       icon:'✈️',slug:'voo',gameId:'usarmy_flight_sim',
       x:WORLD_CAMPAIGN_SITES.airbase.x-25,z:WORLD_CAMPAIGN_SITES.airbase.z-12.5,
       navX:WORLD_CAMPAIGN_SITES.airbase.x-25,navZ:WORLD_CAMPAIGN_SITES.airbase.z-7.2}),
-    ...Object.fromEntries(Object.values(WORLD_LAYOUT_V704.circuits).map(c=>['kart-'+c.id,{...c,id:'kart-'+c.id,activity:'Kart Legends',icon:'🏁',slug:'kart',gameId:'drive'}]))});
+    ...Object.fromEntries([...Object.values(WORLD_LAYOUT_V704.circuits),...Object.values(typeof RIO_REGIONAL_CIRCUITS==='undefined'?{}:RIO_REGIONAL_CIRCUITS)].map(c=>['kart-'+c.id,{...c,id:'kart-'+c.id,activity:'Kart Legends',icon:'🏁',slug:'kart',gameId:'drive'}]))});
   function venueMapLocations(){return Object.values(WORLD_ACTIVITY_VENUES).map(v=>({id:'venue-'+v.id,name:v.label,icon:v.icon,group:'Esportes e dança',x:v.x,z:v.z,navX:v.navX,navZ:v.navZ,missionTarget:true,description:v.activity+' dentro do bairro. Vá até a entrada para jogar e depois continuar o passeio.',actions:['Marque a rota no GPS','Caminhe até a entrada','Use a ação Entrar']}));}
   function venueDirectoryHtml(){return '<h3>Academias e ginásios</h3>'+Object.values(WORLD_ACTIVITY_VENUES).map(v=>'<section class="venue-directory"><b>'+v.icon+' '+v.label+'</b><p>'+Math.round(Math.hypot(player.x-v.navX,player.z-v.navZ))+' m · '+v.activity+'</p><button class="btn" data-venue-route="'+v.id+'">ROTA NO GPS</button></section>').join('')+'<p>Os autódromos abrem o mesmo Kart Legends do console. O estádio e as quadras continuam no mapa.</p>';}
   function venueBindDirectory(root){root.querySelectorAll('[data-venue-route]').forEach(b=>b.onclick=()=>setWaypoint('venue-'+b.dataset.venueRoute));}
@@ -41,10 +41,14 @@
   }
   function venueEnsure(){
     if(!running||!worldGroup)return;
-    if(worldVenues.ready){for(const {root}of worldVenues.landmarks)if(root.parent!==worldGroup)worldGroup.add(root);for(const c of worldVenues.colliders||[])if(!world.colliders.includes(c))world.colliders.push(c);return;}
+    if(worldVenues.ready){
+      if(worldVenues.ensureWorldGroup!==worldGroup){worldVenues.ensureWorldGroup=worldGroup;for(const {root}of worldVenues.landmarks)if(root.parent!==worldGroup)worldGroup.add(root);}
+      if(worldVenues.collidersRegisteredFor!==world.colliders){worldVenues.collidersRegisteredFor=world.colliders;for(const c of worldVenues.colliders||[])if(!world.colliders.includes(c))world.colliders.push(c);}
+      return;
+    }
     Object.values(WORLD_LAYOUT_V704.activityVenues).forEach(venueDraw);world.navCache?.clear?.();worldVenues.ready=true;
   }
-  function updateWorldVenues(){venueEnsure();for(const {root,venue}of worldVenues.landmarks)root.visible=Math.hypot(otGamesFocus().x-venue.x,otGamesFocus().z-venue.z)<170;}
+  function updateWorldVenues(){venueEnsure();if(performance.now()-Number(worldVenues.visAt||0)<250)return;worldVenues.visAt=performance.now();const focus=otGamesFocus();for(const {root,venue}of worldVenues.landmarks)root.visible=Math.hypot(focus.x-venue.x,focus.z-venue.z)<170;}
   function venueRecordKey(){return 'thia:otthi:venues:v1:'+(state.profile?.playerId||'local');}
   function venueRecords(){try{return JSON.parse(safeLocalGet(venueRecordKey())||'{}')||{};}catch{return {};}}
   function venueClose(){
@@ -56,7 +60,8 @@
   // Keep the original 2D game in this tab. A failed activity request must leave
   // the city and its return button available, rather than a browser error page.
   function venueOpenDocument(s){
-    const url=new URL('../'+s.venue.slug+'/index.html',OTTHI_GAME_LIVE_BASE);url.searchParams.set('otVenue',s.token);
+    const baseUrl=window.OTTHI_CANONICAL?.game(s.venue.slug) || new URL('../'+s.venue.slug+'/',OTTHI_GAME_LIVE_BASE);
+    const url=new URL('index.html',baseUrl);url.searchParams.set('otVenue',s.token);
     let request=null,timer=0,attempt=0,closed=false;
     const main=s.ui.querySelector('main'),status=s.ui.querySelector('[data-venue-loading]');
     const account=document.createElement('button');account.type='button';account.dataset.venueAccount='';account.textContent='CONTA ONLINE';account.disabled=true;s.ui.querySelector('header').insertBefore(account,s.ui.querySelector('[data-venue-close]'));
@@ -97,10 +102,10 @@
     if(worldVenues.session!==s)return;
     const trip=window.WorldVenueTrip?.begin({token:s.token,id:s.id,gameId:s.venue.gameId||(s.id==='pingpong'?'tennis':'box_pro'),label:s.venue.label,name:state.profile.name,playerId:state.profile.playerId||'local',recordKey:venueRecordKey(),returnUrl:location.href});
     if(!trip){s.leaving=false;if(status)status.textContent='Não foi possível guardar o retorno. Volte ao mundo e tente novamente.';return;}
-    s.cleanup?.();const url=new URL('../'+s.venue.slug+'/',OTTHI_GAME_LIVE_BASE);url.searchParams.set('otVenue',s.token);url.searchParams.set('venuePage','1');location.assign(url.href);
+    s.cleanup?.();const url=new URL(window.OTTHI_CANONICAL?.game(s.venue.slug) || '../'+s.venue.slug+'/',OTTHI_GAME_LIVE_BASE);url.searchParams.set('otVenue',s.token);url.searchParams.set('venuePage','1');location.assign(url.href);
   }
   function venueOpen(id){
-    const v=WORLD_ACTIVITY_VENUES[id];
+    const v=inRioMap()?rioVenues.get(id):WORLD_ACTIVITY_VENUES[id];
     if(!v||!running||paused||worldVenues.session||otGames.active||currentHouse||player.vehicle||player.boating||player.transit.mode||activeRace||buildMode||SPORTS_V705.active||window.OTTHI_COOP?.active?.())return false;
     if(Math.hypot(player.x-v.navX,player.z-v.navZ)>4.5){setWaypoint('venue-'+id);toast('Siga o GPS até a entrada de '+v.label+'.','info',3000);return false;}
     closeModal();clearMovementInputs();savePlayerPosition(true);
@@ -138,7 +143,7 @@
     if(!window.WorldVenueTrip.applyResult(trip.token))return;
     if(worldVenues.session)venueClose();
     window.WorldVenueTrip.finish(trip.token);const clean=new URL(location.href);clean.searchParams.delete('otVenueReturn');history.replaceState(null,'',clean.href);
-    if(!running)startGame(false);else{paused=false;clearMovementInputs();updateContext(true);}
+    if(!running)startGame(false,new URL(trip.returnUrl).searchParams.get('map')==='rio-preto'?'rio-preto':null);else{paused=false;clearMovementInputs();updateContext(true);}
   }
   window.addEventListener('pageshow',()=>dbReady.then(venueResumeTrip));
   dbReady.then(venueResumeTrip);

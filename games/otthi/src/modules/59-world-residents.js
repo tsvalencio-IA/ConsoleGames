@@ -2,7 +2,12 @@
 // @otthi-module-body
  const worldResidents={ready:false,lastAt:0,actors:[],ticks:0};
  function cityOrderPerformance(shop,item){
-  const kind=item.hunger?(/juice|breakfast/.test(item.id)?'drink':'meal'):'bag',coast=shop.id.startsWith('shop-coast-'),face=shop.face||1,target=kind==='bag'?{x:player.x,z:player.z}:coast?{x:shop.x-5.35,z:495.5}:{x:shop.x-4.05,z:shop.z+face*3.9},pose={...target,y:kind==='bag'?player.y:.53,yaw:kind==='bag'?player.facing:-Math.PI/2,sitting:kind!=='bag'},commit=()=>{if(item.hunger){setFlag('ateMeal');state.stats.restaurantMeals=(state.stats.restaurantMeals||0)+1;saveState(true);evaluateMissions();}return true;};
+  const seat=shop.seat||null;
+  const kind=item.hunger&&seat?(/juice|breakfast/.test(item.id)?'drink':'meal'):'bag';
+  const target=seat&&kind!=='bag'?seat.approach:{x:player.x,z:player.z};
+  const pose=seat&&kind!=='bag'?{...seat.chair,y:seat.y,yaw:seat.yaw,sitting:true}:
+    {...target,y:player.y,yaw:player.facing};
+  const commit=()=>{if(item.hunger&&seat){setFlag('ateMeal');state.stats.restaurantMeals=(state.stats.restaurantMeals||0)+1;saveState(true);evaluateMissions();}return true;};
   const seller=cityCoast.citizens.find(n=>n.commerceShop===shop.id);if(seller)seller.servingUntil=performance.now()+2800;
   if(!beginCharacterActivity(kind,{target,pose,shop,commit}))beginCharacterActivity(kind,{target:{x:player.x,z:player.z},pose:{x:player.x,y:player.y,z:player.z,yaw:player.facing},shop,commit});
  }
@@ -20,16 +25,63 @@
   for(const[i,x,z]of[[0,11,179],[1,27,176],[2,10,-154],[3,37,-154]])addResident('travel-resident-'+i,['Luís','Fernanda','Joana','Henrique'][i],[{x,z,action:'look',duration:9},{x:x+4,z,action:'walk'},{x:x+4,z:z+2,action:'talk',duration:9}],[0x567b99,0xa5685b,0x6d927a,0xa58d51][i]);worldResidents.ready=true;
  }
  function poseResident(npc,action,time,seat){
-  const l=npc.limbs,w=Math.sin(time*7.5+npc.phase),walk=action==='walk',swim=action==='swim',sitting=seat!==undefined;npc.lifeAction=action;npc.group.rotation.x=swim?-1.22:0;npc.group.position.y=swim?-.06:sitting?Number(seat)-.82*npc.group.scale.y:groundHeightAt(npc.group.position.x,npc.group.position.z);
+  const l=npc.limbs,w=Math.sin(time*(action==='run'?12:7.5)+npc.phase),walk=action==='walk'||action==='run',swim=action==='swim',sitting=seat!==undefined;npc.lifeAction=action;npc.group.rotation.x=swim?-1.22:0;npc.group.position.y=swim?-.06:sitting?Number(seat)-.82*npc.group.scale.y:Number.isFinite(npc.rioFloorY)?npc.rioFloorY:groundHeightAt(npc.group.position.x,npc.group.position.z);
   if(l){l.leftLeg.rotation.x=swim?w*.35:sitting?-1.25:walk?-w*.4:0;l.rightLeg.rotation.x=swim?-w*.35:sitting?-1.25:walk?w*.4:0;l.leftArm.rotation.x=swim?-1.5+w*.7:walk?w*.5:action==='stretch'?-2.1+Math.sin(time*2)*.25:action==='eat'?-.45:0;l.rightArm.rotation.x=swim?-1.5-w*.7:walk?-w*.5:action==='eat'?-1.2-Math.sin(time*3)*.35:action==='talk'?-.7-Math.sin(time*4)*.22:action==='serve'?-1:action==='stretch'?-2.1-Math.sin(time*2)*.25:0;}
   if(npc.body)npc.body.position.y=1.28+(walk?Math.abs(w)*.023:Math.sin(time*2)*.006);
   if(!npc.mealProp&&action==='eat'){npc.mealProp=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),renderMat(0xd3a268));npc.mealProp.scale.y=.50;npc.mealProp.position.set(0,-.66,.07);l.rightArm.add(npc.mealProp);}if(npc.mealProp)npc.mealProp.visible=action==='eat';
  }
  function updateWorldResidents(){
-  ensureWorldResidents();if(!worldResidents.ready||paused)return;const now=performance.now(),dt=Math.min(.10,Math.max(0,(now-(worldResidents.lastAt||now))/1000)),time=now/1000,focus=otGamesFocus(),authority=typeof sharedWorldIsAuthority!=='function'||sharedWorldIsAuthority();worldResidents.lastAt=now;worldResidents.ticks++;
-  for(const n of worldResidents.actors){if(n.following||n.passengerMode||n.pendingRide||n.coopRaceMode)continue;const distant=Math.hypot(focus.x-n.group.position.x,focus.z-n.group.position.z)>125;let actorDt=dt;if(distant){if(now<Number(n.nextBackgroundLifeAt||0))continue;actorDt=Math.min(1,Math.max(0,(now-Number(n.lastLifeAt||now))/1000));n.nextBackgroundLifeAt=now+1000;}n.lastLifeAt=now;const r=n.routine;if(!r){poseResident(n,now<(n.servingUntil||0)?'serve':'work',time);continue;}const p=r.stops[r.index],dx=p.x-n.group.position.x,dz=p.z-n.group.position.z,d=Math.hypot(dx,dz);let action=p.action||'look',seat;
-   if(d>.22){action=p.action==='swim'?'swim':'walk';if(authority&&actorDt){if(action==='swim'){const step=Math.min(d,actorDt*.75);n.group.position.x+=dx/d*step;n.group.position.z+=dz/d*step;n.group.rotation.y=Math.atan2(dx,dz);}else if(Math.hypot(player.x-n.group.position.x,player.z-n.group.position.z)>1.1)v705NpcWalk(n,actorDt,p,1.15);}r.remaining=0;}else{seat=p.seat;if(p.yaw!==undefined)n.group.rotation.y=p.yaw;if(!r.remaining)r.remaining=Number(p.duration)||.15;r.remaining-=actorDt;if(r.remaining<=0){r.index=(r.index+1)%r.stops.length;r.remaining=0;}}if(distant){n.lifeAction=action;n.group.position.y=groundHeightAt(n.group.position.x,n.group.position.z);}else poseResident(n,action,time,seat);
+  if(soloLight)return; // solo leve: moradores não são criados nem simulados
+  ensureWorldResidents();
+  if(!worldResidents.ready||paused)return;
+  const now=performance.now(),dt=Math.min(.10,Math.max(0,(now-(worldResidents.lastAt||now))/1000));
+  const time=now/1000,focus=otGamesFocus(),authority=typeof sharedWorldIsAuthority!=='function'||sharedWorldIsAuthority();
+  worldResidents.lastAt=now;worldResidents.ticks++;
+  for(const n of worldResidents.actors){
+   if(n.following||n.passengerMode||n.pendingRide||n.coopRaceMode)continue;
+   const position=n.group.position,distant=distance2D(focus,position)>125;
+   if(distant&&(n.rioCityLocal||now<Number(n.nextBackgroundLifeAt||0)))continue;
+   const actorDt=distant?Math.min(1,Math.max(0,(now-Number(n.lastLifeAt||now))/1000)):dt;
+   if(distant)n.nextBackgroundLifeAt=now+1000;
+   n.lastLifeAt=now;
+   const routine=n.routine;
+   if(!routine){
+    if(n.stationaryHeading!==undefined)n.group.rotation.y=n.stationaryHeading;
+    if(!distant)poseResident(n,now<(n.servingUntil||0)?'serve':'work',time);
+    continue;
+   }
+   const stop=routine.stops[routine.index],dx=stop.x-position.x,dz=stop.z-position.z,distance=Math.hypot(dx,dz);
+   const canAdvance=authority||n.rioCityLocal;
+   let action=stop.action||'look',seat;
+   if(distance>.22){
+    if(action==='swim'&&canAdvance){
+     const step=Math.min(distance,actorDt*.75);
+     position.x+=dx/distance*step;position.z+=dz/distance*step;
+     n.group.rotation.y=lerpAngle(n.group.rotation.y,Math.atan2(dx,dz),Math.min(1,actorDt*6));
+    }else if(action!=='swim'){
+     const moved=canAdvance?v705NpcWalk(n,actorDt,stop,action==='run'?3.05:1.15,true):0;
+     action=moved?(action==='run'?'run':'walk'):'look';
+     if(canAdvance)routine.blockedSeconds=moved?0:(routine.blockedSeconds||0)+actorDt;
+     if(routine.blockedSeconds>12&&routine.stops.length>1){
+      // Resume the next authored stop when furniture or a closure prevents arrival.
+      routine.index=(routine.index+1)%routine.stops.length;
+      routine.blockedSeconds=0;routine.skipped=(routine.skipped||0)+1;
+     }
+    }
+    routine.remaining=0;
+   }else{
+    seat=stop.seat;
+    if(stop.yaw!==undefined)n.group.rotation.y=lerpAngle(n.group.rotation.y,stop.yaw,Math.min(1,actorDt*6));
+    if(!routine.remaining)routine.remaining=Number(stop.duration)||.15;
+    routine.remaining-=actorDt;
+    if(routine.remaining<=0){routine.index=(routine.index+1)%routine.stops.length;routine.remaining=0;routine.blockedSeconds=0;}
+   }
+   if(distant){n.lifeAction=action;position.y=action==='swim'?-.06:groundHeightAt(position.x,position.z);}
+   else poseResident(n,action,time,seat);
   }
  }
  const residentsPreviousExpansion=updateWorldExpansion;updateWorldExpansion=function(){residentsPreviousExpansion();updateWorldResidents();};
- window.OT_WORLD_RESIDENTS={diagnostics:()=>({ready:worldResidents.ready,total:world.npcs.length,actors:worldResidents.actors.map(n=>({id:n.id,name:n.name,x:n.group.position.x,y:n.group.position.y,z:n.group.position.z,action:n.lifeAction||'work',visible:n.group.visible,stop:n.routine?.index??null}))})};
+ window.OT_WORLD_RESIDENTS={diagnostics:()=>({ready:worldResidents.ready,total:world.npcs.length,navigation:{
+  plans:pedestrianNavigation.plans,detours:pedestrianNavigation.detours,waits:pedestrianNavigation.waits},
+  actors:worldResidents.actors.map(n=>({id:n.id,name:n.name,x:n.group.position.x,y:n.group.position.y,z:n.group.position.z,
+   action:n.lifeAction||'work',visible:n.group.visible,stop:n.routine?.index??null,skipped:n.routine?.skipped||0}))})};

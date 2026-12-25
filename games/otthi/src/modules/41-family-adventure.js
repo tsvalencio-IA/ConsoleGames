@@ -18,7 +18,7 @@
     const m={I:()=>new THREE.Matrix4().elements.slice(),mul:(a,b)=>new THREE.Matrix4().fromArray(a).multiply(new THREE.Matrix4().fromArray(b)).elements.slice(),t:(x,y,z)=>new THREE.Matrix4().makeTranslation(x,y,z).elements.slice(),s:(x,y,z)=>new THREE.Matrix4().makeScale(x,y,z).elements.slice(),rx:a=>new THREE.Matrix4().makeRotationX(a).elements.slice(),ry:a=>new THREE.Matrix4().makeRotationY(a).elements.slice(),rz:a=>new THREE.Matrix4().makeRotationZ(a).elements.slice(),transform:(a,p)=>new THREE.Vector3(...p).applyMatrix4(new THREE.Matrix4().fromArray(a)).toArray()};
     m.tr=(x,y,z,sx=1,sy=1,sz=1,yaw=0)=>m.mul(m.mul(m.t(x,y,z),m.ry(yaw)),m.s(sx,sy,sz));return m;
   }
-  function familyCreateActor(id,x,z){
+  function familyCreateActor(id,x,z,placeInWorld=true){
     const rig=familyWorld.studio.rigs[id],group=new THREE.Group(),bones=[],joints=[],buffers=[];
     function branch(joint,parent){
       const bone=new THREE.Bone();bone.name=id+':'+joint.name;bone.position.fromArray(joint.pos);bone.rotation.order='YXZ';parent.add(bone);const index=bones.length;bones.push(bone);joints.push(joint);
@@ -38,11 +38,12 @@
     }
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));geometry.setIndex(triangles);geometry.computeBoundingSphere();
     const mesh=new THREE.SkinnedMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,skinning:true,side:THREE.DoubleSide,roughness:.83,metalness:.015}));group.add(mesh);mesh.bind(new THREE.Skeleton(bones));mesh.frustumCulled=false;
-    const scale=(id==='thiago'||id==='thamis') ? .64*(rig.scale||1) : .7;group.scale.setScalar(scale);worldGroup.add(group);
-    const shadow=new THREE.Mesh(new THREE.CircleGeometry(id==='luna'||id==='liz'?.42:.40,20),new THREE.MeshBasicMaterial({color:0x10232a,transparent:true,opacity:.19,depthWrite:false}));shadow.rotation.x=-Math.PI/2;worldGroup.add(shadow);
+    const scale=(id==='thiago'||id==='thamis') ? .64*(rig.scale||1) : .7;group.scale.setScalar(scale);if(placeInWorld)worldGroup.add(group);
+    const shadow=new THREE.Mesh(new THREE.CircleGeometry(id==='luna'||id==='liz'?.42:.40,20),new THREE.MeshBasicMaterial({color:0x10232a,transparent:true,opacity:.19,depthWrite:false}));shadow.rotation.x=-Math.PI/2;if(placeInWorld)worldGroup.add(shadow);
     return {id,x,z,heading:0,moving:0,group,mesh,shadow,bones,joints,scale,path:[],routeAt:0,vertices:triangles.length,uniqueVertices:pos.length/3};
   }
   function familyHomeLocation(){
+    if(typeof inRioMap==='function'&&inRioMap())return RIO_FAMILY_HOME;
     // A new free lot is selected without moving a road, house or existing activity.
     for(const x of [-38,-40,-34,-44,-32])for(const z of [-24,-28,-32,-16]){
       if(waterAt(x,z)||v704RoadAt(x,z,1,false))continue;
@@ -53,18 +54,33 @@
     // If no building lot is free, keep the existing playground fully intact.
     const park=worldLayoutPoint('playground',{x:-28,z:-40});return{x:park.x+7,z:park.z+7,meetingOnly:true};
   }
+  function initFamilyAvatarStudio(){
+    familyWorld.studio??=window.createMascotStudio({createBuffer:data=>({data:new Float32Array(data),count:data.length/9}),drawColored:()=>{},contactShadow:()=>{}},familyMatrices());
+  }
+  function initFamilyAvatarTemplates(){
+    if(typeof window.createMascotStudio!=='function')return;
+    initFamilyAvatarStudio();
+    for(const id of ['thiago','thamis'])familyWorld.actors[id]??=familyCreateActor(id,0,0,false);
+  }
   function initFamilyAdventure(){
     if(familyWorld.ready||!worldGroup||typeof window.createMascotStudio!=='function')return;
     const location=familyHomeLocation();familyWorld.location=location;
-    familyWorld.studio=window.createMascotStudio({createBuffer:data=>({data:new Float32Array(data),count:data.length/9}),drawColored:()=>{},contactShadow:()=>{}},familyMatrices());
+    initFamilyAvatarStudio();
     if(!location.meetingOnly)createHouse({id:'thia-family-home',name:'Casa da Família',x:location.x,z:location.z,color:0xebe3c7,roofColor:0xb76642,publicBuilding:true});
-    for(const [id,dx,dz] of [['thiago',-1,5.2],['thamis',1,5.3],['luna',-1.6,6.7],['liz',1.4,6.8]])familyWorld.actors[id]=familyCreateActor(id,location.x+dx,location.z+dz);
+    for(const [id,dx,dz] of [['thiago',-1,5.2],['thamis',1,5.3],['luna',-1.6,6.7],['liz',1.4,6.8]]){
+      const actor=familyWorld.actors[id];
+      if(actor&&!actor.group.parent){
+        actor.x=location.x+dx;actor.z=location.z+dz;
+        actor.group.position.set(actor.x,groundHeightAt(actor.x,actor.z),actor.z);
+        worldGroup.add(actor.group,actor.shadow);
+      }else familyWorld.actors[id]=familyCreateActor(id,location.x+dx,location.z+dz);
+    }
     registerInteractable({id:'thia-family',type:'family',icon:'🐾',label:'Aventuras com Thiago, Thamis, Luna e Liz',x:location.x,z:location.z+6,radius:4,priority:385,action:openFamilyAdventure});
     familyWorld.toyMesh=new THREE.Mesh(new THREE.SphereGeometry(.15,14,10),new THREE.MeshStandardMaterial({color:0xf7ba47,roughness:.45}));familyWorld.toyMesh.visible=false;worldGroup.add(familyWorld.toyMesh);
-    familyWorld.ready=true;familyWorld.restoreParty=!!familyProgress().party;familyCreateEntry();
+    familyWorld.ready=true;familyWorld.restoreParty=!(typeof inRioMap==='function'&&inRioMap())&&!!familyProgress().party;familyCreateEntry();
     if(familyCharacterId(state.avatar?.bodyStyle)&&typeof applyAvatarCustomization==='function')applyAvatarCustomization();
     for(const ghost of world.ghosts?.values?.()||[])if(familyCharacterId(ghost.userData.target?.avatar?.bodyStyle)){ghost.userData.avatarSignature='';applyRemoteAvatarIfChanged(ghost,ghost.userData.target.avatar);}
-    if(new URLSearchParams(locationSearch()).get('family')==='1')familyRoute('family-home');
+    if(!(typeof inRioMap==='function'&&inRioMap())&&new URLSearchParams(locationSearch()).get('family')==='1')familyRoute('family-home');
   }
   function familyCreateEntry(){
     if(typeof document.getElementById!=='function'||document.getElementById('family-world-entry'))return;
@@ -104,7 +120,11 @@
     group.position.y=.006-mesh.geometry.boundingBox.min.y*source.scale-baseY;
     parent.add(group);return{id,group,mesh,bones,byName,source};
   }
-  function releaseFamilyAvatarVisual(group){group?.parent?.remove(group);group?.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose?.();});}
+  function releaseFamilyAvatarVisual(group){
+    if(typeof releaseRioWardrobeGroup==='function')releaseRioWardrobeGroup(group);
+    group?.parent?.remove(group);
+    group?.traverse(o=>{if(o.isSkinnedMesh)o.skeleton?.dispose?.();});
+  }
   function clearFamilyPlayerAvatar(){
     const visual=playerModel?.userData?.familyAvatar;if(!visual)return;
     if(toolVisual&&visual.group.getObjectById(toolVisual.id)){playerModel.userData.parts.rightArm.add(toolVisual);toolVisual.position.set(0,-1.12,.14);}
@@ -115,11 +135,13 @@
     let visual=playerModel.userData.familyAvatar;
     if(visual?.id!==id){clearFamilyPlayerAvatar();visual=familyCloneAvatar(id,playerModel,Number(playerModel.userData.baseY||0));playerModel.userData.familyAvatar=visual;}
     playerModel.userData.parts.body.parent.visible=false;if(avatarLayer)avatarLayer.visible=false;
+    if(typeof applyRioWardrobeVisual==='function')applyRioWardrobeVisual(visual,state.avatar?.rioWardrobe?.[id]);
     playerModel.userData.toyTheme='family-'+id;return!!visual;
   }
   function applyFamilyRemoteAvatar(ghost,avatar){
     const id=familyCharacterId(avatar.bodyStyle),root=ghost.userData.avatar;if(!id)return false;
     const visual=familyCloneAvatar(id,root);if(!visual)return false;
+    if(typeof applyRioWardrobeVisual==='function')applyRioWardrobeVisual(visual,rioWardrobeFromToken(avatar.torso));
     ghost.userData.familyAvatar=visual;ghost.userData.limbs=Object.fromEntries(['leftArm','rightArm','leftLeg','rightLeg'].map(key=>[key,new THREE.Group()]));
     root.userData.remoteAvatar=avatar;root.userData.toyTheme='family-'+id;ghost.userData.avatarSignature=multiplayerAvatarSignature(avatar);return true;
   }
@@ -131,6 +153,7 @@
       if(parts?.[part]&&visual.byName[bone])visual.byName[bone].rotation.copy(parts[part].rotation);
     }
     if(sitting)for(const sign of[-1,1]){visual.byName['hip'+sign].rotation.x=-1.25;visual.byName['knee'+sign].rotation.x=1.25;visual.byName['ankle'+sign].rotation.x=0;}
+    if(typeof rioWardrobeSeatFit==='function')rioWardrobeSeatFit(visual,sitting);
   }
   function familyAttachTool(visual,tool){
     const hand=visual.byName.hand1;if(tool&&hand&&tool.parent!==hand){hand.add(tool);tool.position.set(0,-.13,.07);}
@@ -140,10 +163,11 @@
     if(visual){
       if(avatarLayer)avatarLayer.visible=false;
       const active=performance.now()<player.emoteUntil;
-      familyAnimateAvatar(visual,playerModel.userData.parts,{speed:player.vehicle||player.boating||player.swimming?0:Math.hypot(player.vx,player.vz),run:!!input.isSprinting,jump:!player.grounded,emote:active?player.emoteType:'',special:active||player.swimming||!!fishingVisual?.active,sitting:performance.now()<player.sitUntil,time:animTime});
+      familyAnimateAvatar(visual,playerModel.userData.parts,{speed:player.vehicle||player.boating||player.swimming?0:Math.hypot(player.vx,player.vz),run:!!input.isSprinting,jump:!player.grounded,emote:active?player.emoteType:'',special:active||player.swimming||!!fishingVisual?.active,sitting:performance.now()<player.sitUntil||player.boating&&world.boat?.rioBerth&&world.boat.kind!=='board',time:animTime});
       familyAttachTool(visual,toolVisual);
     }
-    for(const ghost of world.ghosts.values()){
+    if(typeof inRioMap==='function'&&inRioMap()&&playerModel)rioBoatRiderPose(visual);
+    for(const ghost of world.ghosts.values()){ // .17: ghost remoto anima no leve
       const v=ghost.userData.familyAvatar;if(!v)continue;const target=ghost.userData.target||{},pose=ghost.userData.v2Pose||{},emote=performance.now()<Number(ghost.userData.emoteUntil||0)?ghost.userData.emoteType:String(target.actionMode||'');
       const moving=Math.hypot(Number(pose.vx||0),Number(pose.vz||0))>.2||Math.hypot(ghost.position.x-Number(v.lastX??ghost.position.x),ghost.position.z-Number(v.lastZ??ghost.position.z))>.001;
       v.lastX=ghost.position.x;v.lastZ=ghost.position.z;
@@ -226,7 +250,7 @@
       clear=actor.lineProbe.clear;
     }
     if(!clear&&distance>1.4){
-      if(familyWorld.clock-actor.routeAt>1.2||!actor.path.length){actor.path=buildRoutePoints(actor,{x:target.x,z:target.z,navX:target.x,navZ:target.z});actor.routeAt=familyWorld.clock;}
+      if(familyWorld.clock-actor.routeAt>1.2||!actor.path.length){actor.path=typeof inRioMap==='function'&&inRioMap()?rioGeoRoute(actor,target,true,{connect:true}):buildRoutePoints(actor,{x:target.x,z:target.z,navX:target.x,navZ:target.z});actor.routeAt=familyWorld.clock;}
       while(actor.path.length&&Math.hypot(actor.path[0].x-actor.x,actor.path[0].z-actor.z)<1.1)actor.path.shift();
       if(actor.path.length)dest=actor.path[0];
     }else actor.path=[];
@@ -247,6 +271,7 @@
     const previousBall=familyWorld.ball,nextBall=data.ball&&['luna','liz'].includes(data.ball.dog)?JSON.parse(JSON.stringify(data.ball)):null;if(nextBall?.at&&previousBall?.id===nextBall.id&&previousBall?.at){for(const axis of ['x','y','z'])nextBall.at[axis]=lerp(previousBall.at[axis],Number(nextBall.at[axis])||0,Math.min(1,dt*14));}familyWorld.ball=nextBall;familyWorld.walkOwner=String(data.walkOwner||'');familyWorld.walkMembers=Array.isArray(data.walkMembers)?FAMILY_MEMBERS.filter(id=>data.walkMembers.includes(id)):FAMILY_MEMBERS.slice();familyWorld.walkController=['thiago','thamis'].includes(data.walkController)?data.walkController:'';const remoteClock=Number(data.clock);if(Number.isFinite(remoteClock))familyWorld.clock=Math.abs(remoteClock-familyWorld.clock)>2?remoteClock:lerp(familyWorld.clock,remoteClock,.035);familyWorld.workUntil=Number(data.workUntil)||0;familyWorld.workKind=String(data.workKind||'');familyWorld.ack=data.ack;familyCollectAck(data.ack);
   }
   function updateFamilyAdventure(dt){
+    if(soloLight){for(const a of Object.values(familyWorld.actors||{})){if(a.group)a.group.visible=false;if(a.shadow)a.shadow.visible=false;if(a.label)a.label.visible=false;}if(familyWorld.toyMesh)familyWorld.toyMesh.visible=false;return;}
     if(!familyWorld.ready)return;const wall=performance.now();dt=wall>Number(familyWorld.lastWall)?Math.min(.6,(wall-familyWorld.lastWall)/1000):dt;familyWorld.lastWall=wall;if(document.hidden)return;familyWorld.clock+=dt;const authority=sharedWorldIsAuthority();
     if(!authority){const host=remotePresence.get(sharedWorldAuthorityId()),snapshot=(typeof multiplayerV2WorldSnapshot==='function'?multiplayerV2WorldSnapshot():null)||host?.sharedScene;familyApplySnapshot(snapshot?.f,dt);}
     else{
@@ -273,10 +298,16 @@
     updateFamilyCarry();updateFamilyRemoteAircraft(dt);
     const progress=familyProgress(),park=worldLayoutPoint('playground',{x:-28,z:-40});
     if(familyWorld.walkOwner===sharedWorldOwnId()&&Math.hypot(player.x-park.x,player.z-park.z)<12&&familyWorld.walkMembers.every(id=>Math.hypot(familyWorld.actors[id].x-park.x,familyWorld.actors[id].z-park.z)<14)&&!progress.flags.park){progress.flags.park=true;saveState();toast('Passeio em família concluído no parque!','good',2300);}
-    const visible=Object.values(familyWorld.actors).some(a=>Math.hypot(player.x-a.x,player.z-a.z)<90);
+    // HQ family rigs measured 268k triangles for the four actors with
+    // frustumCulled=false; a 90m any-actor radius kept them drawn across
+    // Central. Cull per actor, tighter on low (simulation unchanged).
+    const tier=typeof qualityTier==='function'?qualityTier():'balanced';
+    const radius=typeof inRioMap==='function'&&inRioMap()?rioFamilyVisualRange():tier==='low'?36:tier==='high'?90:58;
+    const visible=Object.values(familyWorld.actors).some(a=>Math.hypot(player.x-a.x,player.z-a.z)<radius);
     for(const a of Object.values(familyWorld.actors)){
       const controlled=familyWorld.walkOwner&&a.id===familyWorld.walkController&&performance.now()>Number(familyWorld.portraitUntil||0);
-      a.group.visible=(visible||!!a.ridePose)&&(!controlled||!!a.ridePose);a.shadow.visible=visible&&!controlled&&!a.ridePose;if(a.label){a.label.visible=visible&&!controlled&&!a.ridePose&&Math.hypot(player.x-a.x,player.z-a.z)<23;a.label.position.set(a.x,groundHeightAt(a.x,a.z)+(a.id==='thiago'||a.id==='thamis'?2.4:.98),a.z);}if(!visible&&!a.ridePose)continue;
+      const near=Math.hypot(player.x-a.x,player.z-a.z)<radius;
+      a.group.visible=(near||!!a.ridePose)&&(!controlled||!!a.ridePose);a.shadow.visible=near&&!controlled&&!a.ridePose;if(a.label){a.label.visible=near&&!controlled&&!a.ridePose&&Math.hypot(player.x-a.x,player.z-a.z)<23;a.label.position.set(a.x,groundHeightAt(a.x,a.z)+(a.id==='thiago'||a.id==='thamis'?2.4:.98),a.z);}if(!near&&!a.ridePose)continue;
       const dog=a.id==='luna'||a.id==='liz',work=!dog&&familyWorld.workUntil>familyWorld.clock;
       if(dog)familyWorld.studio.drawDog(a.id,0,0,0,a.moving,a.id==='luna'?0:1.5,familyWorld.clock,!!familyWorld.ball&&familyWorld.ball.dog===a.id&&familyWorld.ball.stage==='return');
       else familyWorld.studio.drawHuman(a.id,0,0,0,a.moving,false,0,familyWorld.clock,a.id==='thiago'&&familyWorld.ball?.stage==='flight'?1-familyWorld.ball.t:0,0,work?1:0,work?familyWorld.workKind:null);
@@ -314,11 +345,19 @@
     refresh();
   }
   function openFamilyAdventure(){
+    if(typeof inRioMap==='function'&&inRioMap()&&!familyWorld.ready)initFamilyAdventure();
     const p=familyProgress(),name=familyWorld.location?.meetingOnly?'Encontro da Família':'Casa da Família';
     openModal('🐾 '+name,familyPartyEditor()+'<label class="field"><span>Brinquedo para buscar</span><select data-family-toy>'+[['ball','⚽ Bolinha'],['disk','🥏 Disco'],['bone','🦴 Ossinho']].map(([id,label])=>'<option value="'+id+'" '+(p.toy===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label><p>Thiago de óculos e polo azul, Thamis de óculos e cabelo cacheado preso, Luna de coleira rosa e Liz de laços vermelhos. Quem ficar fora do grupo espera no jardim da Casa da Família.</p><p>Escolha Encontrar a família para seguir o GPS. Perto deles, feche esta janela para vê-los de frente.</p><div class="family-chapters"><p>'+(p.flags.park?'✓':'○')+' Passear até o parque</p><p>'+(p.deliveries.luna>=2&&p.deliveries.liz>=2?'✓':'○')+' Brincar com as duas: Luna '+p.deliveries.luna+'/2 · Liz '+p.deliveries.liz+'/2</p><p>'+(p.flags.workshop?'✓':'○')+' Diagnóstico na oficina</p><p>'+(p.flags.technology?'✓':'○')+' Desafio de tecnologia</p></div><div class="choice-grid"><button class="choice" data-family-gps>📍 Encontrar a família</button><button class="choice" data-family-walk>🚶 Passeio até o parque</button><button class="choice" data-family-throw="luna">🤍 Lançar para Luna</button><button class="choice" data-family-throw="liz">🖤 Lançar para Liz</button><button class="choice" data-family-task="workshop">🔧 Oficina</button><button class="choice" data-family-task="technology">💻 Tecnologia</button><button class="choice" data-family-stop>🏡 Encerrar passeio</button><a class="choice" href="../familia/3d/">Abrir aventuras originais da Família</a></div>',root=>{
       $('[data-family-gps]',root).onclick=()=>familyRoute('family-home');
       bindFamilyPartyEditor(root);$('[data-family-toy]',root).onchange=e=>{p.toy=e.target.value;familyWorld.toy=p.toy;saveState(true);};
       const portrait=document.createElement('button');portrait.className='choice';portrait.dataset.familyPortrait='';portrait.textContent='📷 Ver os quatro personagens';portrait.onclick=()=>{if(!familyNear()){familyRoute('family-home');return;}familyWorld.portraitUntil=Infinity;closeModal();toast('Thiago, Thamis, Luna e Liz. Caminhe ou arraste a câmera para voltar.','good',4500);};root.querySelector('.choice-grid').prepend(portrait);
+      if(typeof openRioWardrobe==='function'){
+        const wardrobe=document.createElement('button');
+        wardrobe.className='choice';wardrobe.type='button';wardrobe.dataset.rioWardrobeOpen='';
+        wardrobe.textContent='👕 Guarda-roupa da família';
+        wardrobe.onclick=()=>openRioWardrobe();
+        root.querySelector('.choice-grid').prepend(wardrobe);
+      }
       $('[data-family-walk]',root).onclick=()=>{if(player.vehicle){toast('Saia do veículo para iniciar o passeio.','warn',1500);return;}if(familyCommand('walk')){familyRoute('family-park');closeModal();toast('Vamos juntos ao parque. Caminhe e espere a família.','good',2500);}};
       $$('[data-family-throw]',root).forEach(button=>button.onclick=()=>{if(familyCommand('throw',{dog:button.dataset.familyThrow,toy:p.toy})){closeModal();toast('Brinquedo lançado. Espere a devolução!','good',1600);}});
       $$('[data-family-task]',root).forEach(button=>button.onclick=()=>familyTask(button.dataset.familyTask));

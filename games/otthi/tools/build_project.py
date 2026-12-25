@@ -13,6 +13,7 @@ MANIFEST = json.loads((ROOT / 'src/module-order.json').read_text('utf-8'))
 VERSION = json.loads((ROOT / 'VERSION.json').read_text('utf-8'))
 RELEASE_FILES = [
     'index.html',
+    'src/module-order.json',
     'game-audio.js',
     'console-world.js',
     'console-world.css',
@@ -76,7 +77,7 @@ RELEASE_FILES = [
     'sw.js',
 ]
 
-RELEASE_FILES += ['assets/js/world/civil-mission-core.js', 'assets/js/vehicles/engine-sound.js']
+RELEASE_FILES += ['assets/js/world/civil-mission-core.js', 'assets/js/vehicles/engine-sound.js', 'assets/world/rio-preto-map.json', 'data/rio-preto-residential-expansion.json']
 RELEASE_FILES += ['recorded-audio.js', 'audio/engine-recordings.json', 'audio/CREDITS.txt']
 RELEASE_FILES += ['audio/' + a['file'] for a in json.loads((ROOT / 'audio/engine-recordings.json').read_text('utf-8'))['assets']]
 
@@ -91,6 +92,17 @@ RELEASE_FILES += ['../ar/combat-infantry.js', '../ar/vendor/GLTFLoader-r128.js',
 # Native evaluation dependencies travel with the same verified release.
 RELEASE_FILES += [path for path in ['../ar/front-controls.js', '../ar/control-modes.js', '../ar/control-modes.css', '../kart/racecraft-evaluation.js'] if path not in RELEASE_FILES]
 RELEASE_FILES += [path for path in ['../ar/js/core.js', '../ar/play-settings.js', '../kart/racecraft-duel.js'] if path not in RELEASE_FILES]
+RELEASE_FILES += [path for path in ['../voo/js/game_flight.js', '../voo/control-modes.js', '../tenis/index.html', '../tenis/js/game_tennis.js', '../tenis/sw.js'] if path not in RELEASE_FILES]
+RELEASE_FILES += [
+    '../../arcade/app.js', '../../arcade/sw.js', '../../arcade/manifest.webmanifest',
+    '../../arcade/canonical-navigation.js',
+    '../voo/js/flight-operations.js', '../voo/js/flight-world-return.js', '../voo/local-practice.js',
+    '../ar/local-practice.js',
+    '../boxe/index.html', '../boxe/sw.js', '../boxe/local-practice.js', '../boxe/world-venue-trip.js',
+    '../kart/local-practice.js', '../kart/world-venue-trip.js', '../kart/js/core.js',
+    '../tenis/local-practice.js', '../tenis/world-venue-trip.js',
+    '../familia/index.html', '../familia/3d/index.html', '../familia/3d/sw.js',
+]
 
 
 def body_after_marker(path: Path, marker: str) -> str:

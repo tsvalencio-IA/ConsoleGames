@@ -19,8 +19,19 @@
   }
 
   const extendedTerrainRoads=v704HighwaySegments().filter(s=>s.a.y!==undefined||s.b.y!==undefined);
+  const terrainRoadRadius=32;
+  const terrainRoadCells=new Map(),emptyTerrainRoadCell=[];
+  for(const {a,b,width,shoulder} of extendedTerrainRoads){
+    const dx=b.x-a.x,dz=b.z-a.z;
+    const seg={a,b,dx,dz,invLengthSquared:1/(dx*dx+dz*dz||1),rise:Number(b.y||0)-Number(a.y||0),height:Number(a.y||0),edge:width/2+shoulder+1.4,loX:Math.min(a.x,b.x)-terrainRoadRadius,hiX:Math.max(a.x,b.x)+terrainRoadRadius,loZ:Math.min(a.z,b.z)-terrainRoadRadius,hiZ:Math.max(a.z,b.z)+terrainRoadRadius};
+    for(let ix=Math.floor(seg.loX/terrainRoadRadius);ix<=Math.floor(seg.hiX/terrainRoadRadius);ix++)for(let iz=Math.floor(seg.loZ/terrainRoadRadius);iz<=Math.floor(seg.hiZ/terrainRoadRadius);iz++){
+      const key=ix+':'+iz;
+      if(!terrainRoadCells.has(key))terrainRoadCells.set(key,[]);
+      terrainRoadCells.get(key).push(seg);
+    }
+  }
   function mountainRangeHeightAt(x,z){let h=0;for(const p of WORLD_LAYOUT_V704.mountainRanges||[]){if(Math.abs(x-p.x)>=p.rx||Math.abs(z-p.z)>=p.rz)continue;const r=Math.hypot((x-p.x)/p.rx,(z-p.z)/p.rz);if(r<1){const shape=Math.pow(Math.max(0,1-r*r),1.6),ridge=(Math.sin(x*.11+z*.045)*.08+Math.cos(z*.13)*.04)*Math.sin(r*Math.PI);h=Math.max(h,p.height*Math.max(0,shape+ridge));}}return h;}
-  function professionalTerrainHeightAt(x,z){
+  function professionalTerrainHeightAt(x,z,roadbedClearance=0){
     if(!Number.isFinite(x)||!Number.isFinite(z))return 0;const bridgeHeight=worldRoadBridgeHeightAt(x,z);if(bridgeHeight!==null)return bridgeHeight;
     // Montanha noroeste: zona própria, longe de ruas, estádio, castelo e construções.
     const mountainPoint=worldLayoutPoint('mountain',{x:-88,z:104}),nx=(x-mountainPoint.x)/24,nz=(z-mountainPoint.z)/20,r=Math.hypot(nx,nz);let mountain=0;
@@ -28,9 +39,27 @@
     // Colinas do deserto, baixas o suficiente para não cobrir prédios ou vias.
     let dune=0;if(x>70&&z>-61&&z<-24){const a=Math.max(0,1-Math.hypot((x-91)/25,(z+42)/20));dune=Math.max(0,Math.sin((x+z)*.12)*.45+.55)*a*2.1;}
     let height=Math.max(0,mountain,dune,mountainRangeHeightAt(x,z));
-    // Raised mountain passes and the terrain share exactly the same height.
-    let nearest=null;for(const seg of extendedTerrainRoads){if(x<Math.min(seg.a.x,seg.b.x)-32||x>Math.max(seg.a.x,seg.b.x)+32||z<Math.min(seg.a.z,seg.b.z)-32||z>Math.max(seg.a.z,seg.b.z)+32)continue;const q=v704DistanceToSegment({x,z},seg.a,seg.b);if(q.distance<32&&(!nearest||q.distance<nearest.distance))nearest={...q,seg};}
-    if(nearest){const edge=nearest.seg.width/2+nearest.seg.shoulder+1.4,t=clamp((nearest.distance-edge)/24,0,1),grade=lerp(Number(nearest.seg.a.y||0),Number(nearest.seg.b.y||0),nearest.t);height=lerp(grade,height,t*t*(3-2*t));}
+    // A hard nearest-segment switch made wheel height jump by over a metre
+    // beside mountain junctions. Adjacent grades now meet continuously. A
+    // centreline's inverse-distance weight still preserves its design grade.
+    let roadWeight=0,roadGrade=0,roadEdgeDistance=Infinity;
+    const cell=terrainRoadCells.get(Math.floor(x/terrainRoadRadius)+':'+Math.floor(z/terrainRoadRadius))||emptyTerrainRoadCell;
+    for(const seg of cell){
+      if(x<seg.loX||x>seg.hiX||z<seg.loZ||z>seg.hiZ)continue;
+      const ax=x-seg.a.x,az=z-seg.a.z,t=clamp((ax*seg.dx+az*seg.dz)*seg.invLengthSquared,0,1);
+      const dx=ax-seg.dx*t,dz=az-seg.dz*t,d2=dx*dx+dz*dz;
+      if(d2>=terrainRoadRadius*terrainRoadRadius)continue;
+      const distance=Math.sqrt(d2),fade=1-distance/terrainRoadRadius,weight=fade*fade*fade*fade/Math.max(1e-8,d2);
+      roadWeight+=weight;roadGrade+=weight*(seg.height+seg.rise*t);
+      roadEdgeDistance=Math.min(roadEdgeDistance,distance-seg.edge);
+    }
+    if(roadWeight){const t=clamp(roadEdgeDistance/24,0,1);height=lerp(roadGrade/roadWeight,height,t*t*(3-2*t));}
+    if(roadbedClearance>0){
+      // Coarse terrain triangles can interpolate into the pavement. A shallow
+      // cut beneath the raised road tapers back to the scenery past its edge.
+      const t=clamp(roadEdgeDistance/3,0,1);
+      height-=Math.min(roadbedClearance,Math.max(0,height-.07))*(1-t*t*(3-2*t));
+    }
     const launch=Math.hypot(x+66,z-89);return launch<6?.5:launch<9?lerp(.5,height,(launch-6)/3):height;
   }
   function v702TextureMaterial(pack,color,options={}){
@@ -41,7 +70,11 @@
   function createV702GroundRecovery(){
     if(world.worldEvolution?.groundRecovery)return false;
     const material=v702TextureMaterial('grass',0x5fae4d,{repeat:[42,42],roughness:.94,normalScale:.28});
-    const worldSize=v704WorldSize(),ground=new THREE.Mesh(new THREE.BoxGeometry(worldSize.w+7,.04,worldSize.d+7),material);ground.position.set(0,.025,0);ground.receiveShadow=true;ground.frustumCulled=false;ground.renderOrder=0;ground.userData.criticalSurface=true;ground.name='OTTHI_V702_GRASS_RECOVERY';worldGroup.add(ground);world.criticalSurfaces.push(ground);
+    // Upgrade the original ground in place. The old extra box had its top at
+    // +.045, above several beach/field surfaces, and duplicated the entire floor.
+    const ground=world.baseGround;
+    if(!ground||ground.parent!==worldGroup)throw Error('Original world ground missing');
+    ground.material=material;ground.receiveShadow=true;ground.frustumCulled=false;ground.renderOrder=0;ground.userData.criticalSurface=true;ground.userData.alwaysVisible=true;ground.name='OTTHI_V702_GRASS_RECOVERY';
     world.worldEvolution={...(world.worldEvolution||{}),groundRecovery:ground};return true;
   }
   function terrainVertexColor(height,kind){if(kind==='mountain')return new THREE.Color(height>9?0xd5d8cf:height>4?0x75825f:0x5d9949);return new THREE.Color(0xd9ae5f);}
@@ -81,12 +114,12 @@
   function createFarmingSystem(){
     if(world.worldEvolution?.farming)return false;const group=new THREE.Group();group.name='OTTHI_V702_FARM';worldGroup.add(group);const empty=v702TextureMaterial('farmland',0x79502e,{repeat:[2,2],roughness:.96,normalScale:.52}),wet=v702TextureMaterial('mud',0x543522,{repeat:[2,2],roughness:.88,normalScale:.48});
     const farmPoint=worldLayoutPoint('farm',{x:98,z:25}),positions=[];for(let x=farmPoint.x-8;x<=farmPoint.x+8;x+=4)for(let z=farmPoint.z-6;z<=farmPoint.z+6;z+=4)positions.push([x,z]);
-    positions.forEach(([x,z],index)=>{const id=`farm-${index}`,soil=new THREE.Mesh(new THREE.BoxGeometry(3.25,.12,3.25),empty);soil.position.set(x,.13,z);soil.receiveShadow=true;group.add(soil);const crop=new THREE.Group();crop.position.set(x,.2,z);group.add(crop);for(const dx of[-.72,-.24,.24,.72])for(const dz of[-.72,0,.72]){premiumBox(.07,.72,.07,0x4b9f3e,dx,.36,dz,crop);premiumBox(.25,.19,.25,(index+Math.round(dx*10))%2?0xf0c84c:0x6fc44e,dx,.76,dz,crop);}const interactable={id:`farm-plot-${id}`,type:'farm',icon:'🌱',label:'Preparar e plantar',x,z,radius:2.25,priority:178,action:null};const plot={id,x,z,soil,crop,interactable,soilMaterials:{empty,wet}};interactable.action=()=>useFarmPlot(plot);registerInteractable(interactable);WORLD_V702.farmPlots.set(id,plot);updateFarmPlotVisual(plot);});
-    createSignpost(farmPoint.x,farmPoint.z-10,'Fazenda Comunitária',Math.PI);world.worldEvolution.farming=group;return true;
+    positions.forEach(([x,z],index)=>{const id=(inRioMap()?'rio-farm-':'farm-')+index,soil=new THREE.Mesh(new THREE.BoxGeometry(3.25,.12,3.25),empty);soil.position.set(x,.13,z);soil.receiveShadow=true;group.add(soil);const crop=new THREE.Group();crop.position.set(x,.2,z);group.add(crop);for(const dx of[-.72,-.24,.24,.72])for(const dz of[-.72,0,.72]){premiumBox(.07,.72,.07,0x4b9f3e,dx,.36,dz,crop);premiumBox(.25,.19,.25,(index+Math.round(dx*10))%2?0xf0c84c:0x6fc44e,dx,.76,dz,crop);}const interactable={id:`farm-plot-${id}`,type:'farm',icon:'🌱',label:'Preparar e plantar',x,z,radius:2.25,priority:178,action:null};const plot={id,x,z,soil,crop,interactable,soilMaterials:{empty,wet}};interactable.action=()=>useFarmPlot(plot);registerInteractable(interactable);WORLD_V702.farmPlots.set(id,plot);updateFarmPlotVisual(plot);});
+    createSignpost(farmPoint.x,farmPoint.z-10,inRioMap()?'Horta comunitária':'Fazenda Comunitária',Math.PI);world.worldEvolution.farming=group;return true;
   }
   function useDigSite(site){ensureWorldEvolutionState();if(!['hoe','shovel','pickaxe'].includes(state.tools.equipped)){toast('Equipe Enxada, Pá ou Picareta para cavar.','warn',1900);return;}const previous=Number(state.farming.digSites[site.id]||0),remaining=V702_DIG_COOLDOWN-(Date.now()-previous);if(remaining>0){toast(`A terra precisa descansar por ${Math.ceil(remaining/1000)} s.`,'warn',1300);return;}state.farming.digSites[site.id]=Date.now();playToolAnimation();const bait=1+Math.floor(Math.random()*3),seeds=Math.random()<.46?1:0,clay=site.biome==='shore'||site.biome==='farm'?(Math.random()<.55?1:0):0;state.inventory.bait=(state.inventory.bait||0)+bait;state.inventory.seeds=(state.inventory.seeds||0)+seeds;state.inventory.clay=(state.inventory.clay||0)+clay;state.tools.harvested.bait=(state.tools.harvested.bait||0)+bait;state.tools.harvested.clay=(state.tools.harvested.clay||0)+clay;state.stats.dugBait=(state.stats.dugBait||0)+bait;addXP(7+bait*2);saveState(true);updateHUD();toast(`Escavação: +${bait} isca${bait>1?'s':''}${seeds?`, +${seeds} semente`:''}${clay?', +1 argila':''}.`,'good',2200);}
   function createDigSites(){
-    if(world.worldEvolution?.digSites)return false;const farm=worldLayoutPoint('farm'),sites=[[-47,-45,'forest'],[-62,-34,'forest'],[farm.x-7,farm.z-5,'farm'],[farm.x+7,farm.z+5,'farm'],[-65,42,'shore'],[-91,76,'shore'],[81,-36,'desert'],[104,-48,'desert']];
+    if(world.worldEvolution?.digSites)return false;const farm=worldLayoutPoint('farm'),sites=inRioMap()?[[farm.x-11,farm.z-9,'farm'],[farm.x+11,farm.z+9,'farm']]:[[-47,-45,'forest'],[-62,-34,'forest'],[farm.x-7,farm.z-5,'farm'],[farm.x+7,farm.z+5,'farm'],[-65,42,'shore'],[-91,76,'shore'],[81,-36,'desert'],[104,-48,'desert']];
     for(const [x,z,biome]of sites){const id=`dig-${biome}-${x}-${z}`,mat=v702TextureMaterial(biome==='desert'?'sand':biome==='shore'?'shore':'dirt',biome==='desert'?0xdcb266:0x795333,{repeat:[2,2],roughness:.95});const patch=new THREE.Mesh(new THREE.CylinderGeometry(1.35,1.55,.08,16),mat);patch.position.set(x,groundHeightAt(x,z)+.05,z);worldGroup.add(patch);const site={id,x,z,biome,mesh:patch};WORLD_V702.digSites.set(id,site);registerInteractable({id,type:'dig',icon:'🪱',label:'Cavar por iscas e recursos',x,z,radius:2.35,priority:165,action:()=>useDigSite(site)});}
     world.worldEvolution.digSites=true;return true;
   }
@@ -114,7 +147,7 @@
     if(!WORLD_V702.initialized)return;WORLD_V702.waterTime+=dt;for(const layer of WORLD_V702.waterLayers){if(layer.material?.normalMap){layer.material.normalMap.offset.x=(layer.material.normalMap.offset.x+dt*.012)%1;layer.material.normalMap.offset.y=(layer.material.normalMap.offset.y+dt*.007)%1;}layer.position.y=.105+Math.sin(WORLD_V702.waterTime*1.45+layer.position.x*.01)*.018;}
     updateWorldEvolution.farmAcc=(updateWorldEvolution.farmAcc||0)+dt;if(updateWorldEvolution.farmAcc>.9){updateWorldEvolution.farmAcc=0;for(const plot of WORLD_V702.farmPlots.values())updateFarmPlotVisual(plot);}
   }
-  const legacyV702InitThree=initThree;initThree=function initThreeV702(){const ok=legacyV702InitThree();if(ok)try{initializeWorldEvolution();}catch(error){console.error('[OTTHI V702] evolução em fallback',error);toast('O mundo principal foi preservado; uma melhoria visual iniciou em fallback.','warn',2600);}return ok;};
+  const legacyV702InitThree=initThree;initThree=function initThreeV702(){const ok=legacyV702InitThree();if(ok&&!(typeof inRioMap==='function'&&inRioMap()))try{initializeWorldEvolution();}catch(error){console.error('[OTTHI V702] evolução em fallback',error);toast('O mundo principal foi preservado; uma melhoria visual iniciou em fallback.','warn',2600);}return ok;};
   const legacyV702Environment=updateOtthiWorldEnvironment;updateOtthiWorldEnvironment=function updateOtthiWorldEnvironmentV702(dt){legacyV702Environment(dt);updateWorldEvolution(dt);};
   createCameraPitchButtons();dbReady.then(()=>{ensureWorldEvolutionState();createCameraPitchButtons();}).catch(()=>{});
   window.OTTHI_WORLD_V702={state:()=>ensureWorldEvolutionState(),initialize:initializeWorldEvolution,terrainHeight:professionalTerrainHeightAt,farm:()=>[...WORLD_V702.farmPlots.values()].map(p=>({id:p.id,...farmPlotRecord(p.id)})),dig:()=>[...WORLD_V702.digSites.keys()],citizens:()=>WORLD_V702.citizens.map(n=>({id:n.id,name:n.name,theme:n.theme})),diagnostics:()=>({version:704,initialized:WORLD_V702.initialized,swimming:!!player.swimming,farmPlots:WORLD_V702.farmPlots.size,digSites:WORLD_V702.digSites.size,citizens:WORLD_V702.citizens.length,waterLayers:WORLD_V702.waterLayers.length})};

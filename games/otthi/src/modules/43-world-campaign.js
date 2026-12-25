@@ -5,7 +5,7 @@
 // @otthi-module-body
   const WORLD_CAMPAIGN_SITES=Object.freeze(typeof WORLD_LAYOUT_V704!=='undefined'?WORLD_LAYOUT_V704.campaignSites:{
     hq:{id:'hq',label:'Centro de Resgate',x:-120,z:-54,radius:22,navX:-120,navZ:-38},
-    airbase:{id:'airbase',label:'Aeroporto OT',x:27,z:-169,radius:36,navX:27,navZ:-159},
+    airbase:{id:'airbase',label:'Aeroporto de Rio Preto',x:27,z:-169,radius:36,navX:27,navZ:-159},
     north:{id:'north',label:'Centro de Visitantes',x:85,z:115,radius:30,navX:85,navZ:109}
   });
   const worldCampaign={initialized:false,landmarks:[],mission:null,route:null,routeUi:null,time:0,recordKey:''};
@@ -180,9 +180,17 @@
   function campaignEnsure(){
     if(!running||!worldGroup||!scene)return;
     if(worldCampaign.initialized){
-      for(const item of worldCampaign.landmarks)if(item.root.parent!==worldGroup)worldGroup.add(item.root);
-      if(worldCampaign.aircraft?.parent!==worldGroup&&worldCampaign.aircraft)worldGroup.add(worldCampaign.aircraft);
-      if(typeof world!=='undefined')for(const c of worldCampaign.colliders||[])if(!world.colliders.includes(c))world.colliders.push(c);
+      // Ensure roda a cada passo: sem o guard abaixo eram ~20 includes()
+      // lineares sobre milhares de colliders por passo, sem efeito útil.
+      if(worldCampaign.ensureWorldGroup!==worldGroup){
+        worldCampaign.ensureWorldGroup=worldGroup;
+        for(const item of worldCampaign.landmarks)if(item.root.parent!==worldGroup)worldGroup.add(item.root);
+        if(worldCampaign.aircraft?.parent!==worldGroup&&worldCampaign.aircraft)worldGroup.add(worldCampaign.aircraft);
+      }
+      if(typeof world!=='undefined'&&worldCampaign.collidersRegisteredFor!==world.colliders){
+        worldCampaign.collidersRegisteredFor=world.colliders;
+        for(const c of worldCampaign.colliders||[])if(!world.colliders.includes(c))world.colliders.push(c);
+      }
       return;
     }
     campaignStyle();
@@ -315,9 +323,12 @@
   }
   function updateWorldCampaign(dt){
     if(OT_CHILD_WORLD)worldCampaign.mission=null;
-    campaignEnsure();document.body.classList.toggle('campaign-operation-active',!!worldCampaign.mission);if(!worldCampaign.initialized||paused)return;
+    campaignEnsure();
+    const operationActive=!!worldCampaign.mission;
+    if(worldCampaign.operationClass!==operationActive){worldCampaign.operationClass=operationActive;document.body.classList.toggle('campaign-operation-active',operationActive);}
+    if(!worldCampaign.initialized||paused)return;
     const focus=otGames.active?otGames.body:player;
-    for(const item of worldCampaign.landmarks)item.root.visible=campaignDist(focus,item.site)<240;
+    if(performance.now()-Number(worldCampaign.landmarkVisAt||0)>=250){worldCampaign.landmarkVisAt=performance.now();for(const item of worldCampaign.landmarks)item.root.visible=campaignDist(focus,item.site)<240;}
     campaignSyncAircraft();
     const m=worldCampaign.mission,g=otGames;
     if(m){

@@ -20,7 +20,9 @@
   const root=new THREE.Group();root.name='OT_CIVIL_AIRPORT';worldGroup.add(root);worldAirport.root=root;
   const pavement=campaignMaterial(0x5d6870,.03,'road'),concrete=campaignMaterial(0xc4c4b5,.03,'concrete'),white=campaignMaterial(0xf3e8cb),steel=campaignMaterial(0x2e4c5b,.35),glass=campaignMaterial(0x7faebb,.35,'city-glass'),accent=campaignMaterial(0x356b75);
   const box=(m,x,y,z,w,h,d)=>campaignBox(root,m,x,y,z,w,h,d),wall=(x,z,w,d,h,m=concrete)=>{box(m,x,h/2,z,w,h,d);world.colliders.push({x,z,w,d,height:h,airport:true});};
-  box(pavement,91,.035,-191,120,.07,58);box(steel,91,.08,-216,130,.06,12);
+  // The runway is asphalt, not the blue-grey steel used on the terminal.
+  const runway=v702TextureMaterial('road',0xffffff,{repeat:[30,3],roughness:.94,normalScale:.22});
+  box(pavement,91,.035,-191,120,.07,58);box(runway,91,.08,-216,130,.06,12);
   for(const z of[-221.7,-210.3])box(white,91,.12,z,129,.02,.14);for(let x=31;x<151;x+=10)box(white,x,.12,-216,5,.02,.24);
   for(const x of[31,150])for(let z=-220;z<-212;z+=1.2)box(white,x,.12,z,5,.02,.5);
   // Taxiway joins the apron and runway; the public entrance stays below the highway.
@@ -29,7 +31,7 @@
   for(const x of[81,99])wall(x,-178,7,.28,3.9,glass);box(steel,90,4.72,-185,26,.35,15);box(accent,90,4.05,-177.7,25,.8,.3);
   box(concrete,90,.12,-184,25,.18,14);box(steel,90,3.35,-175.7,10,.18,4);
   for(const x of[86,94])wall(x,-174,.15,.15,3.3,steel);
-  campaignSign(root,'AEROPORTO OT','TERMINAL · EMBARQUE · HELIPONTOS',6.1).position.set(90,6.1,-177.45);
+  campaignSign(root,'AEROPORTO DE RIO PRETO','SBSR · PROF. ERIBELTO MANOEL REINO',6.1).position.set(90,6.1,-177.45);
   box(steel,90,1.05,-189.8,10,.9,.8);for(const x of[83,87,93,97]){box(accent,x,.6,-183,2,.18,.75);box(accent,x,.92,-183.35,2,.6,.12);}
   citySign(root,'EMBARQUE',90,2.4,-188.9,6,1,'#285b68',.65);
   for(const [id,x]of[['heli-tour',75],['heli-ottovias',96],['heli-rescue',117]]){
@@ -45,7 +47,7 @@
  }
  function airportWalkway(root,x1,z1,x2,z2,width,material){const length=Math.hypot(x2-x1,z2-z1),m=campaignBox(root,material,(x1+x2)/2,.17,(z1+z2)/2,width,.12,length);m.rotation.y=Math.atan2(x2-x1,z2-z1);}
  function openAirportDepartures(){
-  const fleet=Object.values(WORLD_CAMPAIGN_AIRCRAFT).filter(p=>p.mode!=='balloon');openModal('Aeroporto OT · embarque',`<p>Escolha uma aeronave para localizar o embarque. Caminhe até ela e toque em AÇÃO. A família selecionada embarca junto; amigos online usam os lugares livres.</p><div class="choice-grid">${fleet.map(p=>`<button class="choice" data-airport-craft="${p.id}"><b>${p.mode==='plane'?'✈️':'🚁'} ${escapeHtml(p.label)}</b><span>${p.model==='cargo'?'Avião de carga':p.mode==='plane'?'Avião de passeio / voo livre':'Helicóptero · manche e coletivo'}</span><small>LOCALIZAR EMBARQUE</small></button>`).join('')}</div>`,root=>root.querySelectorAll('[data-airport-craft]').forEach(b=>b.onclick=()=>setWaypoint('campaign-'+b.dataset.airportCraft)));
+  const fleet=Object.values(WORLD_CAMPAIGN_AIRCRAFT).filter(p=>p.mode!=='balloon');openModal('Aeroporto de Rio Preto · embarque',`<p>Escolha uma aeronave para localizar o embarque. Caminhe até ela e toque em AÇÃO. A família selecionada embarca junto; amigos online usam os lugares livres.</p><div class="choice-grid">${fleet.map(p=>`<button class="choice" data-airport-craft="${p.id}"><b>${p.mode==='plane'?'✈️':'🚁'} ${escapeHtml(p.label)}</b><span>${p.model==='cargo'?'Avião de carga':p.mode==='plane'?'Avião de passeio / voo livre':'Helicóptero · manche e coletivo'}</span><small>LOCALIZAR EMBARQUE</small></button>`).join('')}</div>`,root=>root.querySelectorAll('[data-airport-craft]').forEach(b=>b.onclick=()=>setWaypoint('campaign-'+b.dataset.airportCraft)));
  }
  function createBalloonLaunch(){
   const root=new THREE.Group();root.name='MOUNTAIN_BALLOON_LAUNCH';worldGroup.add(root);worldAirport.balloonSite=root;const stone=campaignMaterial(0xc0bca7),wood=campaignMaterial(0x8a6547);
@@ -55,10 +57,10 @@
   registerInteractable({id:'mountain-balloon-info',type:'airport',icon:'🎈',label:'Passeio de balão nas montanhas',x:-60,z:87,radius:2.5,priority:130,action:()=>{setWaypoint('mountain-balloon');toast('Aproxime-se da cesta. Use AÇÃO para embarcar; aquecer sobe, reduzir desce. Pouse e pare para sair.','info',5000);}});
  }
  function airportMapLocations(){return[
-  {id:'airport-terminal',name:'Aeroporto OT · terminal de embarque',label:'Aeroporto OT',x:90,z:-175,navX:90,navZ:-175,icon:'✈️',group:'Aeroporto',description:'Terminal com aviões e vários helicópteros. Chegue pelo acesso da Base Aérea, escolha o embarque e caminhe até a aeronave.',actions:['Abrir painel do terminal','Localizar aeronave','Embarcar pelo botão AÇÃO']},
+  {id:'airport-terminal',name:'Aeroporto de Rio Preto · terminal de embarque',label:'Aeroporto de Rio Preto',x:90,z:-175,navX:90,navZ:-175,icon:'✈️',group:'Aeroporto',description:'Terminal com aviões e vários helicópteros. Chegue pelo acesso da Base Aérea, escolha o embarque e caminhe até a aeronave.',actions:['Abrir painel do terminal','Localizar aeronave','Embarcar pelo botão AÇÃO']},
   {id:'mountain-balloon',name:'Balão · montanhas e trilhas',label:'Balão nas montanhas',x:campaignAircraftPose('balloon').x,z:campaignAircraftPose('balloon').z,navX:campaignAircraftPose('balloon').x+4,navZ:campaignAircraftPose('balloon').z,icon:'🎈',group:'Natureza',description:'Balão pilotável com cesta para a família. Controle o aquecimento para subir ou descer e use o manche para deslocamento suave. Pouse em terreno livre para desembarcar.',actions:['Seguir até o ponto de embarque','Ação junto à cesta','Subir, explorar, pousar e sair']},
   ...Object.values(WORLD_CAMPAIGN_AIRCRAFT).filter(p=>!['plane','helicopter','balloon'].includes(p.id)).map(p=>{const pose=campaignAircraftPose(p.id);return{id:'campaign-'+p.id,name:p.label,label:p.label,x:pose.x,z:pose.z,navX:pose.x,navZ:pose.z+4,icon:p.mode==='plane'?'✈️':'🚁',group:'Aeronaves',description:'Aeronave utilizável. Aproxime-se, embarque com AÇÃO e pouse para sair. Cada aeronave conserva sua própria posição ao estacionar.',actions:['Localizar embarque','Pilotar e pousar','Sair e embarcar novamente']};})
  ];}
  const airportOldExplore=worldExploreLocations;worldExploreLocations=function(){return[...airportOldExplore(),...airportMapLocations()];};
- const airportOldExpansion=updateWorldExpansion;updateWorldExpansion=function(){airportOldExpansion();if(!worldAirport.ready&&cityCoast.ready&&worldResidents.ready){createCivilAirport();createBalloonLaunch();worldAirport.ready=true;world.navCache?.clear?.();}if(worldAirport.ready){const p=otGamesFocus();worldAirport.root.visible=Math.hypot(p.x-90,p.z+186)<320;worldAirport.balloonSite.visible=Math.hypot(p.x+66,p.z-89)<230;}};
+ const airportOldExpansion=updateWorldExpansion;updateWorldExpansion=function(){airportOldExpansion();if(!worldAirport.ready&&cityCoast.ready&&(worldResidents.ready||soloLight)){createCivilAirport();createBalloonLaunch();worldAirport.ready=true;world.navCache?.clear?.();}if(worldAirport.ready){const p=otGamesFocus();worldAirport.root.visible=Math.hypot(p.x-90,p.z+186)<320;worldAirport.balloonSite.visible=Math.hypot(p.x+66,p.z-89)<230;}};
  window.OT_WORLD_AIRPORT={open:openAirportDepartures,diagnostics:()=>({ready:worldAirport.ready,terminal:{x:90,z:-175},balloonLaunch:{x:-66,z:89},fleet:Object.values(WORLD_CAMPAIGN_AIRCRAFT).map(spec=>({...campaignAircraftPose(spec.id),mode:spec.mode||spec.id,model:spec.model||spec.id,visible:!!worldCampaign.aircraft?.getObjectByName(spec.id)?.visible})),activeId:otGames.active?otGames.aircraftId||otGames.mode:null})};

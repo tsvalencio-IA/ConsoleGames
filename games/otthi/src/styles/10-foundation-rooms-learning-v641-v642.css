@@ -37,6 +37,11 @@ body.ui-portrait .mini-nav,body.otthi-portrait .mini-nav{top:calc(64px + var(--s
 @media(orientation:landscape) and (max-height:520px){
   .lobby{display:block!important;padding:5px!important}.brand-card{margin:0 auto 6px!important;min-height:54px!important;padding:6px 10px!important}.brand-card h1{font-size:18px!important}.brand-card p:not(.eyebrow){display:none!important}.lobby .lobby-layout{width:calc(100% - 8px)!important;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr)!important;gap:8px!important}.hero-panel{grid-template-columns:minmax(180px,.8fr) minmax(180px,1fr)!important;padding:8px!important}.viewer-shell{min-height:180px!important}.menu-panel{padding:8px!important}.menu-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.menu-tile{min-height:54px!important;padding:5px!important}.menu-tile small{display:none!important}.lobby footer{padding:4px!important;font-size:9px!important}
   .modal-card{width:min(820px,92vw)!important;max-width:92vw!important;max-height:88dvh!important}
+  .lobby .hero-copy{justify-content:flex-start;padding:12px}
+  .lobby .hero-copy h2{font-size:clamp(20px,3.3vw,27px);margin-block:6px}
+  .lobby .hero-copy p{margin:3px 0}
+  .lobby .hero-actions{gap:6px;margin-top:8px}
+  .lobby .hero-actions .btn.xl{min-height:44px;padding-block:6px}
 }
 
 /* Novas trilhas educacionais e bairros. */
@@ -44,3 +49,20 @@ body.ui-portrait .mini-nav,body.otthi-portrait .mini-nav{top:calc(64px + var(--s
 .learning-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.learning-summary>div{padding:10px;border-radius:14px;background:rgba(255,255,255,.08);text-align:center}.learning-summary small,.room-current small{display:block;color:#8ee8ff;font-size:9px;font-weight:900}.learning-summary b{display:block;font-size:22px}.learning-subjects,.room-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px}.learning-subjects button,.room-grid button{min-width:0;padding:12px;border-radius:15px;background:#173b5a;border:1px solid rgba(255,255,255,.14);text-align:left}.learning-subjects button>span,.room-grid button>span{font-size:25px}.learning-subjects button b,.learning-subjects button small,.room-grid button b,.room-grid button small{display:block}.learning-subjects button small,.room-grid button small{color:#c8d9e8;font-size:10px;margin-top:3px}.learning-subjects button i{display:block;height:8px;margin-top:8px;border-radius:99px;background:#082033;overflow:hidden}.learning-subjects button em{display:block;height:100%;background:#63e978}.room-grid button.selected{outline:2px solid #66e7ff;background:#245c7d}.room-current{display:flex;gap:12px;align-items:center;padding:12px;border-radius:16px;background:rgba(255,255,255,.08)}.room-current>span{font-size:36px}.room-current b{display:block;font-size:18px}.room-current p{margin:3px 0 0;color:#c9d8e6}.house-directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.house-directory>div{padding:10px;border-radius:14px;background:rgba(255,255,255,.07)}.house-directory span,.house-directory b,.house-directory small{display:block}.house-directory span{font-size:24px}.house-directory small{color:#bdd0df}.adaptive-question{text-align:center}.adaptive-question h3{font-size:clamp(28px,8vw,54px);margin:22px 0}.adaptive-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.adaptive-options button{min-height:56px;border-radius:15px;background:#214d70;font-size:22px;font-weight:900}.adaptive-options button.correct{background:#238a36}.adaptive-options button.wrong{background:#9f2734}.learning-result{text-align:center}.learning-result>div{font-size:58px}.learning-result h3{font-size:42px;margin:4px}
 #otthiPerformanceBadge{position:fixed;z-index:9998;left:8px;top:50%;transform:translateY(-50%);padding:6px 9px;border-radius:10px;background:rgba(6,20,34,.88);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:10px;font-weight:900}#otthiPerformanceBadge[data-level="bad"]{border-color:#ff6470}#otthiPerformanceBadge[data-level="warn"]{border-color:#ffc857}#otthiPerformanceBadge[data-level="good"]{border-color:#57d36b}
 @media(max-width:420px){.learning-summary{grid-template-columns:1fr 1fr}.learning-summary>div:last-child{grid-column:1/-1}.learning-subjects,.room-grid,.house-directory{grid-template-columns:1fr}.adaptive-options{grid-template-columns:1fr 1fr}}
+
+body[data-otthi-map="rio-preto"] :is(#missionCard,#miniMapWrap,#worldHeroBtn,#skillToggleBtn,#needsToggleBtn,#michelleNewsCard,#multiplayerBadge){display:none!important}
+body[data-otthi-map="rio-preto"].mode-mobility-driver :is(#contextPrompt,#cameraControls,#specialBtn){display:none!important}
+body[data-otthi-map="rio-preto"].mode-mobility-driver #vehicleActionBtn{animation:none}
+body[data-otthi-map="rio-preto"].mode-mobility-driver #miniNav{right:calc(64px + var(--safe-right,0px))!important;max-width:min(45vw,240px)!important}
+body[data-otthi-map="rio-preto"].mode-mobility-driver #vehicleBadge{bottom:calc(2 * var(--action) + 62px + var(--safe-bottom,0px))!important}
+
+body[data-otthi-map="rio-preto"] .boat-activity-panel{
+  top:calc(72px + var(--safe-top,0px));left:calc(8px + var(--safe-left,0px));
+  bottom:auto;right:auto;padding:3px;border-radius:12px
+}
+body[data-otthi-map="rio-preto"] .boat-activity-panel button{min-height:44px}
+body[data-otthi-map="rio-preto"] .boat-activity-panel button[hidden]{display:none!important}
+
+body[data-otthi-map="rio-preto"] :is(#actionBtn,#vehicleActionBtn).pulse{
+  animation:none!important
+}

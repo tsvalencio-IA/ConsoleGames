@@ -210,7 +210,7 @@
     for(const root of[...(npc.userData?.toyThemeRoots||[]),...Object.values(npc.limbs||{})]){
       const meshes=root.children.filter(o=>o.isMesh&&o.visible&&o.material?.visible!==false&&!o.material?.map&&!o.material?.transparent);if(meshes.length<2)continue;
       const positions=[],normals=[],colors=[];for(const mesh of meshes){mesh.updateMatrix();const g=mesh.geometry.index?mesh.geometry.toNonIndexed():mesh.geometry.clone();g.applyMatrix4(mesh.matrix);const p=g.attributes.position,n=g.attributes.normal,c=mesh.material.color;for(let i=0;i<p.count;i++){positions.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i));colors.push(c.r,c.g,c.b);}g.dispose();root.remove(mesh);}
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.02}));mesh.name='NPC_ARTICULATED_BATCH';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);addVoxelOutline(mesh,0x132238,.18);
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeBoundingSphere();const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.74,metalness:.02}));mesh.name='NPC_ARTICULATED_BATCH';mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);if(npc.visualStyle!=='rio-human')addVoxelOutline(mesh,0x132238,.18);
     }
   }
   function clearThemedVehicleGeometry(group){if(!group)return;for(const child of[...group.children]){group.remove(child);try{disposeDetachedVisual?.(child);}catch{}}group.userData.wheels=[];group.userData.frontWheels=[];}
@@ -253,11 +253,20 @@
     root.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});return npc;
   }
   function createNPC(id,name,x,z,color,pathRadius=3){
+    const otToyHeroes=new Set(['nino','luna','teo','bia','maya','clara','rafa','davi','leo','michelle-ottovias']);
+    const rioModernNpc=!otToyHeroes.has(id)&&
+      /^(porteiro-|rio-|regional-|citizen-|civilian-|pedestrian-|commuter-|resident-|worker-|staff-|shop-|market-|visitor-|merchant-|shopper-|coast-|beach-|travel-resident-)/.test(String(id));
     const group=new THREE.Group();group.position.set(x,0,z);worldGroup.add(group);
     const hairPalette=[0x34251c,0x15191f,0x6a4429,0xb36b35,0xd5b36a,0x643e55],skinPalette=[0xffd7b1,0xeab589,0xbd825d,0x8d5b43,0x6f4637];
-    const hash=String(id).split('').reduce((a,c)=>a+c.charCodeAt(0),0),hairColor=hairPalette[hash%hairPalette.length],skin=skinPalette[hash%skinPalette.length];
+    const legacyHash=String(id).split('').reduce((a,c)=>a+c.charCodeAt(0),0),hash=rioModernNpc?Array.from(String(id)).reduce((h,c)=>(Math.imul(h,31)+c.codePointAt(0))>>>0,2166136261):legacyHash,hairColor=hairPalette[hash%hairPalette.length],skin=skinPalette[rioModernNpc?(hash>>>4)%skinPalette.length:hash%skinPalette.length];
     const height=.92+(hash%5)*.025,shoulder=.39+(hash%3)*.025,shirt=renderMat(color,{roughness:.7}),shirtDark=renderMat(shadeColor(color,-32),{roughness:.74}),pants=renderMat(hash%2?0x294b75:0x43365f,{roughness:.78}),shoe=renderMat(hash%3===0?0xf4f5f7:0x202935,{roughness:.6}),skinMat=renderMat(skin,{roughness:.72}),hairMat=renderMat(hairColor,{roughness:.78});
-    const body=new THREE.Mesh(new THREE.CylinderGeometry(shoulder*.78,shoulder,height,12),shirt);body.position.y=1.28;body.castShadow=true;body.receiveShadow=true;group.add(body);
+    const torsoGeometry=rioModernNpc?new THREE.LatheGeometry([
+      new THREE.Vector2(0,-height*.5),new THREE.Vector2(shoulder*.74,-height*.5),
+      new THREE.Vector2(shoulder*.84,-height*.34),new THREE.Vector2(shoulder*.77,-height*.09),
+      new THREE.Vector2(shoulder*.91,height*.14),new THREE.Vector2(shoulder,height*.31),
+      new THREE.Vector2(shoulder*.70,height*.47),new THREE.Vector2(shoulder*.31,height*.5),new THREE.Vector2(0,height*.5)
+    ],12):new THREE.CylinderGeometry(shoulder*.78,shoulder,height,12);
+    const body=new THREE.Mesh(torsoGeometry,shirt);if(rioModernNpc)body.scale.z=.87;body.position.y=1.28;body.castShadow=true;body.receiveShadow=true;group.add(body);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.39,16,11),skinMat);head.position.set(0,2.0,0);head.scale.set(.93,1.04,.9);head.castShadow=true;group.add(head);
     const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.405,14,9,0,Math.PI*2,0,Math.PI*.56),hairMat);hairCap.position.set(0,2.17,-.015);hairCap.scale.set(.97,.68,.94);hairCap.castShadow=true;group.add(hairCap);
     if(hash%4===0){for(const sx of[-1,1]){const lock=new THREE.Mesh(new THREE.SphereGeometry(.12,9,7),hairMat);lock.scale.set(.7,1.8,.8);lock.position.set(sx*.32,2.03,-.04);group.add(lock);}}
@@ -265,12 +274,144 @@
     const eyeMat=renderMat(hash%3===0?0x3c5f72:0x20232a,{roughness:.4});for(const ex of[-.14,.14]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.042,8,6),eyeMat);eye.position.set(ex,2.03,.345);group.add(eye);}const nose=new THREE.Mesh(new THREE.SphereGeometry(.04,7,5),skinMat);nose.position.set(0,1.96,.37);nose.scale.set(.75,1.2,.75);group.add(nose);box(.15,.035,.026,0x9d5052,0,1.88,.365,group);
     const leftArm=new THREE.Group(),rightArm=new THREE.Group(),leftLeg=new THREE.Group(),rightLeg=new THREE.Group();leftArm.position.set(-.48,1.52,0);rightArm.position.set(.48,1.52,0);leftLeg.position.set(-.19,.82,0);rightLeg.position.set(.19,.82,0);group.add(leftArm,rightArm,leftLeg,rightLeg);
     const makeLimb=(parent,r,h,material,y)=>{const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r,h,10),material);mesh.position.y=y;mesh.castShadow=true;parent.add(mesh);return mesh;};
-    makeLimb(leftArm,.12,.66,shirt,-.28);makeLimb(rightArm,.12,.66,shirt,-.28);const lh=new THREE.Mesh(new THREE.SphereGeometry(.12,9,7),skinMat),rh=lh.clone();lh.position.y=-.63;rh.position.y=-.63;leftArm.add(lh);rightArm.add(rh);
-    makeLimb(leftLeg,.14,.72,pants,-.31);makeLimb(rightLeg,.14,.72,pants,-.31);box(.29,.15,.42,shoe,0,-.72,.07,leftLeg);box(.29,.15,.42,shoe,0,-.72,.07,rightLeg);box(.7,.18,.54,shirtDark,0,.82,0,group);
+    if(rioModernNpc){
+      for(const arm of[leftArm,rightArm]){
+        makeLimb(arm,.131,.36,shirt,-.14);makeLimb(arm,.115,.065,shirtDark,-.32);
+        makeLimb(arm,.092,.31,skinMat,-.47);
+      }
+    }else{makeLimb(leftArm,.12,.66,shirt,-.28);makeLimb(rightArm,.12,.66,shirt,-.28);}
+    const lh=new THREE.Mesh(new THREE.SphereGeometry(.12,9,7),skinMat),rh=lh.clone();lh.position.y=-.63;rh.position.y=-.63;leftArm.add(lh);rightArm.add(rh);
+    if(rioModernNpc){
+      for(const leg of[leftLeg,rightLeg]){
+        makeLimb(leg,.146,.40,pants,-.16);makeLimb(leg,.117,.36,pants,-.49);
+        const upper=new THREE.Mesh(new THREE.SphereGeometry(.15,10,7),shoe);
+        upper.scale.set(.95,.55,1.44);upper.position.set(0,-.70,.085);leg.add(upper);
+        box(.28,.05,.40,shoe,0,-.773,.075,leg);
+      }
+      box(.65,.12,.46,shirtDark,0,.82,0,group);
+    }else{
+      makeLimb(leftLeg,.14,.72,pants,-.31);makeLimb(rightLeg,.14,.72,pants,-.31);
+      box(.29,.15,.42,shoe,0,-.72,.07,leftLeg);box(.29,.15,.42,shoe,0,-.72,.07,rightLeg);
+      box(.7,.18,.54,shirtDark,0,.82,0,group);
+    }
     if(hash%5===0){const cap=new THREE.Mesh(new THREE.SphereGeometry(.42,12,8,0,Math.PI*2,0,Math.PI*.48),renderMat(0x2f7ed6,{roughness:.62}));cap.position.set(0,2.28,0);cap.scale.y=.55;group.add(cap);box(.28,.04,.3,0x2f7ed6,0,2.27,.39,group);}
     const npc={id,name,x,z,baseX:x,baseZ:z,color,group,pathRadius,phase:Math.random()*6.28,friendship:state.friendship[id]||0,body,head,limbs:{leftArm,rightArm,leftLeg,rightLeg},brain:{state:'idle',target:null,nextThink:0,fearUntil:0,lastVehicle:'',lastVehicleAt:0,lastPlayerAt:0,wanderUntil:0,memory:[]}};
     const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:iconTexture(name.charAt(0),'#ffffff','#15314b'),transparent:true,depthWrite:false}));badge.position.set(0,2.85,0);badge.scale.set(.5,.5,.5);badge.visible=false;group.add(badge);npc.badge=badge;
-    if(id!=='michelle-ottovias'&&!OT_CHILD_WORLD)applyNpcToyTheme(npc,npcToyTheme(id));world.npcs.push(npc);registerInteractable({id:`npc-${id}`,type:'npc',icon:'💬',label:`Conversar com ${name}`,radius:2.7,priority:160,getPos:()=>({x:npc.group.position.x,z:npc.group.position.z}),action:()=>talkToNPC(npc)});return npc;
+    // Keep named original OT toy heroes exactly as approved. Ordinary city
+    // pedestrians and shop staff in Rio Preto use the new human visual style.
+
+    if(rioModernNpc){
+      // Rio Preto service staff should be human-looking, not a randomly assigned
+      // Lego/Mario/Minecraft character. Keep the old toy renderers untouched for
+      // named OT characters, retro worlds and all other existing NPCs.
+      npc.visualStyle='rio-human';
+      const role=/^porteiro-/.test(id)?'concierge':/rio-service-.*-construction$/.test(id)?'construction':/rio-mall-staff-/.test(id)?'retail':/^(merchant-|coast-vendor-|rio-service-)|bakery|server/.test(id)?'service':/^(coast-walker-|beach-|coast-diner-)/.test(id)?'leisure':'resident';
+      npc.visualRole=role;group.userData.visualRole=role;
+      const detailLayer=new THREE.Group();detailLayer.name='RIO_NPC_FACE_AND_CLOTHES';group.add(detailLayer);
+      const detail=renderMat(shadeColor(color,-42),{roughness:.86});
+      const collarMat=renderMat(0xe6e0d6,{roughness:.88});
+      // Layered clothing details and a slimmer neck reduce the cylinder look,
+      // with no animation track or texture allocation on each frame.
+      box(.27,.11,.11,collarMat,0,1.78,.21,detailLayer);
+      box(.055,.42,.055,detail,0,1.44,.37,detailLayer);
+      for(const side of[-1,1]){
+        // Eyebrows, cheeks, ear and shoulder seams remain attached to the
+        // existing animated group without modifying the skeleton.
+        box(.15,.026,.024,hairMat,side*.14,2.115,.355,detailLayer);
+        const ear=new THREE.Mesh(new THREE.SphereGeometry(.084,8,7),skinMat);
+        ear.scale.set(.57,.95,.50);ear.position.set(side*.358,1.996,-.005);detailLayer.add(ear);
+        box(.045,.42,.04,shirtDark,side*.39,1.32,.28,detailLayer);
+      }
+      // A modest jawline and chin preserve the playful style with more
+      // recognizable adult human proportions.
+      const jaw=new THREE.Mesh(new THREE.SphereGeometry(.275,10,8),skinMat);
+      jaw.scale.set(.95,.45,.75);jaw.position.set(0,1.79,.075);detailLayer.add(jaw);
+      // Different mobile-friendly hairstyles, service uniforms and facial
+      // expressions. All static details are merged into one geometry below.
+      const eyeLight=renderMat(0xf6f5f0,{roughness:.43});
+      for(const side of[-1,1]){
+        const sclera=new THREE.Mesh(new THREE.SphereGeometry(.064,9,7),eyeLight);
+        sclera.scale.set(1.04,.68,.45);sclera.position.set(side*.14,2.03,.332);detailLayer.add(sclera);
+        const glint=new THREE.Mesh(new THREE.SphereGeometry(.012,6,5),eyeLight);
+        glint.position.set(side*.152,2.047,.383);detailLayer.add(glint);
+      }
+      const eyebrowAngle=(hash%5-2)*.034;
+      if(hash%3===0){
+        const sideHair=new THREE.Mesh(new THREE.SphereGeometry(.30,11,8),hairMat);
+        sideHair.scale.set(1.13,.32,.82);sideHair.position.set(-.075,2.31,.015);
+        sideHair.rotation.z=eyebrowAngle;detailLayer.add(sideHair);
+      }else if(hash%3===1){
+        for(const side of[-1,1]){
+          const curl=new THREE.Mesh(new THREE.SphereGeometry(.145,8,7),hairMat);
+          curl.scale.set(.80,1.42,.90);curl.position.set(side*.34,2.05,-.04);
+          detailLayer.add(curl);
+        }
+        const bun=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),hairMat);
+        bun.position.set(0,2.36,-.30);detailLayer.add(bun);
+      }else{
+        for(let n=0;n<5;n++){
+          const curl=new THREE.Mesh(new THREE.SphereGeometry(.12,8,7),hairMat);
+          curl.position.set(-.29+n*.145,2.33+Math.sin(n)*.035,.07);
+          detailLayer.add(curl);
+        }
+      }
+      const beltMat=renderMat(0x2b333b,{roughness:.84}),metalMat=renderMat(0xa7a39c,{metalness:.12,roughness:.67});
+      box(.71,.072,.54,beltMat,0,.89,.015,detailLayer);
+      box(.085,.075,.024,metalMat,0,.89,.294,detailLayer);
+      for(const side of[-1,1]){
+        box(.19,.22,.026,shirtDark,side*.23,1.33,.354,detailLayer);
+        box(.065,.11,.04,metalMat,side*.23,1.39,.375,detailLayer);
+      }
+      if(role==='concierge'){
+        box(.30,.11,.035,metalMat,.21,1.60,.42,detailLayer);
+        box(.22,.065,.033,detail,-.19,1.61,.42,detailLayer);
+        const badgePlate=renderMat(0x1f778d,{roughness:.63});
+        box(.09,.11,.055,badgePlate,-.37,1.30,.295,detailLayer);
+      }else if(role==='service'){
+        const apron=renderMat(0xf5efe0,{roughness:.88});
+        box(.60,.66,.075,apron,0,1.15,.38,detailLayer);
+        box(.13,.57,.045,apron,-.31,1.19,.36,detailLayer);
+        box(.13,.57,.045,apron,.31,1.19,.36,detailLayer);
+      }else if(role==='construction'){
+        const vest=renderMat(0xc48b3a,{roughness:.86}),stripe=renderMat(0xe4dcb2,{roughness:.65});
+        for(const side of[-1,1]){
+          box(.17,.68,.055,vest,side*.24,1.35,.345,detailLayer);
+          box(.19,.10,.064,stripe,side*.24,1.18,.386,detailLayer);
+        }
+        box(.52,.09,.075,metalMat,0,.94,.338,detailLayer);
+      }else if(role==='retail'){
+        // Staff wear a distinct collared outfit and name badge. These details
+        // are batched with the rest of the existing articulated model.
+        const lapel=renderMat(0xf3eadb,{roughness:.83});
+        const badge=renderMat(0xd8bd81,{roughness:.62});
+        for(const side of[-1,1]){
+          box(.18,.26,.042,lapel,side*.13,1.66,.355,detailLayer);
+        }
+        box(.26,.095,.032,badge,-.20,1.45,.385,detailLayer);
+        box(.035,.13,.035,detail,.24,1.58,.39,detailLayer);
+      }else if(role==='leisure'){
+        const seam=renderMat(shadeColor(color,26),{roughness:.92});
+        box(.57,.08,.055,seam,0,1.46,.345,detailLayer);
+        box(.51,.045,.055,seam,0,1.26,.365,detailLayer);
+      }else if(hash%4===0){
+        const jacket=renderMat(shadeColor(color,-19),{roughness:.86});
+        for(const side of[-1,1])
+          box(.19,.72,.095,jacket,side*.26,1.35,.39,detailLayer);
+      }
+      // A little natural height/shoulder diversity without touching the
+      // existing skeleton, routes, interaction locations or saved character ID.
+      group.scale.set(.91+(hash%7)*.029,.91+((hash>>>5)%9)*.024,.92+((hash>>>9)%5)*.032);
+      if(id.startsWith('rio-fotto-')){
+        const cameraMat=renderMat(0x20252a,{roughness:.52}),lensMat=renderMat(0x354d5d,{roughness:.31});
+        box(.37,.28,.22,cameraMat,0,1.40,.52,detailLayer);box(.14,.10,.17,cameraMat,.08,1.57,.49,detailLayer);
+        const lens=new THREE.Mesh(new THREE.CylinderGeometry(.115,.145,.23,12),lensMat);lens.rotation.x=Math.PI/2;lens.position.set(0,1.40,.71);detailLayer.add(lens);
+        for(const side of[-1,1])box(.045,.47,.05,cameraMat,side*.18,1.64,.35,detailLayer);
+        const mark=new THREE.Mesh(new THREE.PlaneGeometry(.43,.13),new THREE.MeshStandardMaterial({map:signTexture('f_OTTO','#152637','#ffffff'),roughness:.7,side:THREE.DoubleSide}));mark.position.set(0,1.19,.38);detailLayer.add(mark);
+      }
+      npc.userData={...(npc.userData||{}),toyThemeRoots:[detailLayer]};
+      batchNpcVisuals(npc);
+    }else if(id!=='michelle-ottovias'&&!OT_CHILD_WORLD)applyNpcToyTheme(npc,npcToyTheme(id));
+    world.npcs.push(npc);registerInteractable({id:`npc-${id}`,type:'npc',icon:'💬',label:`Conversar com ${name}`,radius:2.7,priority:160,getPos:()=>({x:npc.group.position.x,z:npc.group.position.z}),action:()=>talkToNPC(npc)});return npc;
   }
 
   function createNpcMobility(npc,type,route,speed){
@@ -311,13 +452,14 @@
     if(typeof applyServiceVehicleVisual==='function')applyServiceVehicleVisual(vehicle);
   }
   function persistParkedVehicle(vehicle){
+    if(typeof inRioMap==='function'&&inRioMap())return rioRecordVehiclePose(vehicle,vehicle?.x,vehicle?.z,vehicle?.heading);
     if(!vehicle||!state.vehicles)return;state.vehicles.parked[vehicle.id]={x:+vehicle.group.position.x.toFixed(2),z:+vehicle.group.position.z.toFixed(2),heading:+vehicle.group.rotation.y.toFixed(3)};state.vehicles.lastUsedId=vehicle.id;
   }
   function createToyCar(x,z,options={}){
     const id=options.id||`city-car-${world.vehicles.length+1}`,existing=vehicleById(id);if(existing)return existing;
-    const baseX=Number.isFinite(Number(x))?Number(x):0,baseZ=Number.isFinite(Number(z))?Number(z):0,baseHeading=Number(options.heading??0),origin=v704ClampWorldPoint(baseX,baseZ,.9),saved=state.vehicles?.parked?.[id]||{},heading=Number(saved.heading??baseHeading),group=new THREE.Group(),rawX=Number(saved.x??origin.x),rawZ=Number(saved.z??origin.z),spawn=v704ClampWorldPoint(Number.isFinite(rawX)?rawX:origin.x,Number.isFinite(rawZ)?rawZ:origin.z,.9);group.position.set(spawn.x,0,spawn.z);group.rotation.y=heading;group.userData.vehicleId=id;group.userData.vehicleSpawn={x:origin.x,z:origin.z,heading:baseHeading};worldGroup.add(group);
+    const baseX=Number.isFinite(Number(x))?Number(x):0,baseZ=Number.isFinite(Number(z))?Number(z):0,baseHeading=Number(options.heading??0),origin=v704ClampWorldPoint(baseX,baseZ,.9),saved=options.parkedPose||state.vehicles?.parked?.[id]||{},heading=Number(saved.heading??baseHeading),group=new THREE.Group(),rawX=Number(saved.x??origin.x),rawZ=Number(saved.z??origin.z),spawn=v704ClampWorldPoint(Number.isFinite(rawX)?rawX:origin.x,Number.isFinite(rawZ)?rawZ:origin.z,.9);group.position.set(spawn.x,0,spawn.z);group.rotation.y=heading;group.userData.vehicleId=id;group.userData.vehicleSpawn={x:origin.x,z:origin.z,heading:baseHeading};worldGroup.add(group);
     const theme=normalizeToyTheme(options.theme||'lego'),bodyType=normalizeVehicleBodyType(options.bodyType||options.kind),kind=String(options.kind||(bodyType==='moto'?'moto':bodyType==='truck'?'truck':bodyType==='utility'?'utility':'car')),appearance={chassis:options.chassis??0x26384e,primary:options.primary??0xf28a22,primaryDark:options.primaryDark??options.primary??0xc85b16,secondary:options.secondary??0x0aa7b8,glass:options.glass??0x17364b,theme,bodyType};
-    buildThemedVehicleGeometry(group,{theme,bodyType,appearance});const garageStored=!!state.vehicles?.garage?.stored?.[id],radius=Number(options.radius||(bodyType==='truck'?2.15:bodyType==='utility'?1.8:bodyType==='moto'?1.0:1.55)),vehicle={id,x:group.position.x,z:group.position.z,heading,spawnX:origin.x,spawnZ:origin.z,spawnHeading:baseHeading,group,label:options.label||'Veículo',kind,bodyType,theme,serviceType:options.serviceType||'',appearance,occupied:false,radius,garageStored};group.visible=!garageStored;world.vehicles.push(vehicle);if(!world.vehicle)world.vehicle=vehicle;
+    buildThemedVehicleGeometry(group,{theme,bodyType,appearance});const garageStored=options.garageStored??!!state.vehicles?.garage?.stored?.[id],radius=Number(options.radius||(bodyType==='truck'?2.15:bodyType==='utility'?1.8:bodyType==='moto'?1.0:1.55)),vehicle={id,x:group.position.x,z:group.position.z,heading,spawnX:origin.x,spawnZ:origin.z,spawnHeading:baseHeading,group,label:options.label||'Veículo',kind,bodyType,theme,serviceType:options.serviceType||'',appearance,occupied:false,radius,garageStored};group.visible=!garageStored;world.vehicles.push(vehicle);if(!world.vehicle)world.vehicle=vehicle;
     registerInteractable({id:`vehicle-${id}`,type:'vehicle',icon:vehicleThemeIcon(kind),label:`Entrar: ${vehicle.label}`,radius:bodyType==='truck'?3.2:bodyType==='moto'?2.2:2.6,priority:155,getPos:()=>({x:vehicle.group.position.x,z:vehicle.group.position.z}),available:()=>!vehicle.occupied&&vehicle.group.visible,action:()=>enterVehicle(vehicle)});return vehicle;
   }
   function restorePersistedVehicleTransforms(){

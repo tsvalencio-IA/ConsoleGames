@@ -61,12 +61,22 @@
   for(const p of remotePresence.values())if(p.vehicle&&String(p.vehicleId||p.vehicleAppearance?.id||'')===id)return 'Em uso por outro jogador';
   return '';
  }
- function garageStoreHere(id){const g=ensurePlayerGarageState(),v=vehicleById(id);if(garageStorageBlock(id,true))return false;if(player.vehicle&&player.car.id===id)exitVehicle(true);for(const key of Object.keys(g.slots))if(g.slots[key]===id)g.slots[key]='';g.stored[id]=true;setGarageVehicleStored(v,true);const clone=world.playerGarageDisplayFleet?.get(id);if(clone)clone.visible=false;saveState(true);return true;}
+ function garageStoreHere(id){
+  const g=ensurePlayerGarageState(),v=vehicleById(id);if(garageStorageBlock(id,true))return false;
+  if(player.vehicle&&player.car.id===id)exitVehicle(true);
+  if(typeof inRioMap==='function'&&inRioMap()){
+   rioRoadVehicleSave(id).stored=true;
+   if(v)rioRemoveRoadVehicle(v);
+  }else{
+   for(const key of Object.keys(g.slots))if(g.slots[key]===id)g.slots[key]='';g.stored[id]=true;setGarageVehicleStored(v,true);const clone=world.playerGarageDisplayFleet?.get(id);if(clone)clone.visible=false;
+  }
+  saveState(true);return true;
+ }
  storeOwnedVehicle=function(id,silent=false){const reason=garageStorageBlock(id);if(reason){if(!silent)toast(reason+'.','info',2600);return false;}const ok=garageStoreHere(id);if(ok&&!silent)toast((playerVehicleCatalogEntry(id)?.label||'Veículo')+' guardado na sua garagem.','good',2000);return ok;};
  function garageStoreAll(){
   const result={stored:[],already:[],blocked:[]},g=ensurePlayerGarageState();
-  for(const id of [...new Set(state.vehicles.owned)]){const reason=garageStorageBlock(id);if(reason){result.blocked.push({id,reason});continue;}if(g.stored[id]){setGarageVehicleStored(vehicleById(id),true);const clone=world.playerGarageDisplayFleet?.get(id);if(clone)clone.visible=false;result.already.push(id);continue;}if(storeOwnedVehicle(id,true))result.stored.push(id);}
-  syncOwnedGarageDisplayFleet();saveState(true);toast(`${result.stored.length} veículo(s) guardado(s).${result.blocked.length?' '+result.blocked.length+' em uso ou atendimento; veja a lista na garagem.':''}`,'good',3400);return result;
+  for(const id of [...new Set(state.vehicles.owned)]){const reason=garageStorageBlock(id);if(reason){result.blocked.push({id,reason});continue;}if((typeof inRioMap==='function'&&inRioMap())?vehicleStoredOnMap(id):g.stored[id]){setGarageVehicleStored(vehicleById(id),true);const clone=world.playerGarageDisplayFleet?.get(id);if(clone)clone.visible=false;result.already.push(id);continue;}if(storeOwnedVehicle(id,true))result.stored.push(id);}
+  if(!(typeof inRioMap==='function'&&inRioMap()))syncOwnedGarageDisplayFleet();saveState(true);toast(`${result.stored.length} veículo(s) guardado(s).${result.blocked.length?' '+result.blocked.length+' em uso ou atendimento; veja a lista na garagem.':''}`,'good',3400);return result;
  }
  function openGarageVehicleManager(){
   ensurePlayerGarageState();const entries=garageOwnedEntries();openModal('Minha garagem',`<p>${entries.length} unidades próprias. Os veículos guardados ficam disponíveis nos pisos da garagem e no celular.</p><div class="modal-actions"><button class="btn primary" data-private-garage-gps>IR À GARAGEM DA CASA</button><button class="btn" data-garage-store-all>GUARDAR TODOS OS DISPONÍVEIS</button></div><div class="choice-grid">${entries.map(e=>{const stored=!!state.vehicles.garage.stored[e.id],reason=garageStorageBlock(e.id);return `<article class="choice"><b>${escapeHtml(e.label)} · #${e.unit}</b><span>${escapeHtml(reason||(stored?'Guardado na garagem':'Estacionado no mundo'))}</span><button class="btn" data-garage-store="${escapeHtml(e.id)}" ${stored||reason?'disabled':''}>${stored?'GUARDADO':'GUARDAR'}</button></article>`;}).join('')}</div>`,root=>{root.querySelector('[data-private-garage-gps]').onclick=()=>setWaypoint('my-garage');root.querySelector('[data-garage-store-all]').onclick=()=>{garageStoreAll();openGarageVehicleManager();};root.querySelectorAll('[data-garage-store]').forEach(b=>b.onclick=()=>{storeOwnedVehicle(b.dataset.garageStore);openGarageVehicleManager();});});
@@ -79,13 +89,102 @@
   const g=ensurePlayerGarageState(),p=g.roomParking?.[id];if(!p)return{...bay};const finite=[p.x,p.z,p.heading,p.at].every(Number.isFinite),dx=finite?Math.abs(p.x-bay.x):Infinity,dz=finite?Math.abs(p.z-bay.z):Infinity,angle=finite?Math.abs(Math.atan2(Math.sin(p.heading-bay.heading),Math.cos(p.heading-bay.heading))):Infinity,inBay=dx<(heavy?2.5:1.8)&&dz<(heavy?5:2.6)&&angle<.45,grace=finite&&Date.now()-p.at<30000&&dx<(heavy?5:3)&&dz<(heavy?8:4.5);
   if(p.heavy!==!!heavy||!finite||(!inBay&&!grace))return{...bay};return{...bay,x:p.x,z:p.z,heading:p.heading};
  }
+ function garageRoomVehicleExtent(record,heading){
+  const data=record?.group?.userData?.brazilRoot?.userData||{};
+  const wide=Math.max(.65,Number(data.halfWidth)||record?.assignedBay?.w||1.05);
+  const long=Math.max(.95,Math.abs(Number(data.front)||0),Math.abs(Number(data.rear)||0),record?.assignedBay?.l||2.1);
+  return {x:Math.abs(Math.cos(heading))*wide+Math.abs(Math.sin(heading))*long,z:Math.abs(Math.sin(heading))*wide+Math.abs(Math.cos(heading))*long};
+ }
+ function garageRoomBlocked(vehicles,car,x,z,yaw,edge){
+  const e=car?garageRoomVehicleExtent(car,yaw):{x:.35,z:.35};
+  if(Math.abs(x)+e.x>33.6||z-e.z<-edge+.3||z+e.z>edge-.15&&Math.abs(x)+e.x>9.6)return true;
+  return vehicles.some(v=>{
+   if(v===car)return false;
+   const p=v.group?.position||v.bay,h=v.group?.rotation?.y??v.bay.heading,other=garageRoomVehicleExtent(v,h);
+   return Math.abs(x-p.x)<e.x+other.x+.07&&Math.abs(z-p.z)<e.z+other.z+.07;
+  });
+ }
  function garageDriveOutPoint(vehicle,door){
   const d=vehicle.group?.userData?.brazilRoot?.userData||{},rear=Math.max(1.8,-Number(d.rear||-1.8)),front=Math.max(1.8,Number(d.front||1.8)),wide=Math.max(.8,Number(d.halfWidth||.9)),long=Math.max(front,rear),bounds=v704WorldBounds();
   for(const extra of[0,3,6,9,13])for(const side of[0,-3,3,-6,6]){const x=door.x+9.8+rear+extra,z=door.z+side;if(x-long<bounds.minX+1||x+long>bounds.maxX-1||z-wide<bounds.minZ+1||z+wide>bounds.maxZ-1||waterAt(x,z))continue;if((world.colliders||[]).some(c=>!c.disabled&&c.vehicleId!==vehicle.id&&Math.abs(c.x-x)<c.w/2+long+.25&&Math.abs(c.z-z)<c.d/2+wide+.25))continue;if((world.vehicles||[]).some(v=>v!==vehicle&&!v.garageStored&&v.group&&Math.abs(v.group.position.x-x)<long+2.1&&Math.abs(v.group.position.z-z)<wide+1.2))continue;return{x,z,heading:Math.PI/2};}return null;
  }
+ // The controlled player exists independently of the optional walking party.
+ function garageAvatarRoster(selected,party){
+  const own=selected||'player';
+  return [own,...new Set((party?.members||[]).filter(id=>id!==own&&id!==party.controller))];
+ }
+ function garageCloneCustomAvatar(host){
+  // Copy the currently equipped visual hierarchy without copying cyclic
+  // userData or owning/disposal of shared world geometry and materials.
+  const source=playerModel,parts=source?.userData?.parts;
+  if(!source||!parts)return null;
+  const copies=new Map();
+  function copy(node){
+   let clone;
+   if(node.isSkinnedMesh)return null;
+   if(node.isMesh)clone=new THREE.Mesh(node.geometry,node.material);
+   else if(node.isLineSegments)clone=new THREE.LineSegments(node.geometry,node.material);
+   else if(node.isLine)clone=new THREE.Line(node.geometry,node.material);
+   else if(node.isSprite)clone=new THREE.Sprite(node.material);
+   else clone=new THREE.Group();
+   clone.name=node.name;clone.position.copy(node.position);clone.quaternion.copy(node.quaternion);clone.scale.copy(node.scale);
+   clone.visible=node.visible;clone.renderOrder=node.renderOrder;clone.frustumCulled=false;
+   copies.set(node,clone);
+   for(const child of node.children){const visual=copy(child);if(visual)clone.add(visual);}
+   return clone;
+  }
+  const group=copy(source);
+  group.visible=true;group.position.set(0,0,0);group.rotation.set(0,0,0);
+  const rig=Object.fromEntries(Object.entries(parts).filter(([key,node])=>copies.has(node)).map(([key,node])=>[key,copies.get(node)]));
+  const scale=group.scale.clone(),baseY=Number(source.userData.baseY)||.24;
+  host.add(group);
+  return {group,rig,scale,baseY};
+ }
+ function garageBuildAvatar(id,host){
+  if(id!=='player'){
+   const visual=familyCloneAvatar(id,host);
+   if(visual){
+    if(typeof applyRioWardrobeVisual==='function')applyRioWardrobeVisual(visual,state.avatar?.rioWardrobe?.[id]);
+    visual.group.traverse(o=>{if(o.isSkinnedMesh)o.frustumCulled=false;});
+    return {id,host,avatar:visual};
+   }
+  }
+  if(id==='player'||id===familyCharacterId(state.avatar?.bodyStyle)){
+   const custom=garageCloneCustomAvatar(host);
+   if(custom)return {id,host,custom};
+  }
+  return null;
+ }
+ function garageAnimateCustomAvatar(custom,walking,sitting,time){
+  const swing=walking?Math.sin(time*9)*.52:0;
+  const {rig}=custom;
+  for(const [key,angle] of [['leftArm',sitting?-.8:swing],['rightArm',sitting?-.8:-swing],['leftLeg',sitting?1.25:-swing],['rightLeg',sitting?1.25:swing]]){
+   if(rig[key])rig[key].rotation.x=angle;
+  }
+ }
+ // Use the same approach as the vehicle parking interaction. A player
+ // who leaves a parked vehicle must also be able to walk back into the room.
+ function garagePedestrianApproach(door){
+  return{x:door.x+9,z:door.z,radius:5.5};
+ }
+ function garagePedestrianReturnPoint(door,position,blocked){
+  const a=garagePedestrianApproach(door);
+  const within=p=>Math.hypot(p.x-a.x,p.z-a.z)<a.radius-.25&&Math.hypot(p.x-door.x,p.z-door.z)<14;
+  if(within(position)&&!blocked(position.x,position.z))return{x:position.x,z:position.z};
+  for(const dx of[0,-1,1,-2,2,-3,3])for(const dz of[0,-1,1,-2,2,-3,3]){
+   const p={x:a.x+dx,z:a.z+dz};if(within(p)&&!blocked(p.x,p.z))return p;
+  }
+  return null;
+ }
  function openPersonalGarageRoom(floor=0){
   const door=worldLayoutPoint('homeGarage');if(!running||(paused&&els.modal.hidden)||worldVenues.session||otGames.active||currentHouse||player.boating||Math.hypot(player.x-door.x,player.z-door.z)>14)return false;
-  if(player.vehicle&&!garageStoreHere(player.car.id))return false;closeModal();clearMovementInputs();savePlayerPosition(true);ensurePlayerGarageState();
+  const arrivedByVehicle=player.vehicle;
+  if(arrivedByVehicle&&!garageStoreHere(player.car.id))return false;
+  if(arrivedByVehicle){
+   const p=garagePedestrianReturnPoint(door,player,(x,z)=>positionBlockedForPlayer(x,z,.48));
+   if(p){player.x=p.x;player.z=p.z;player.y=groundHeightAt(p.x,p.z);player.vx=player.vy=player.vz=0;player.grounded=true;rememberSafePlayerPosition(true);}
+  }
+  closeModal();clearMovementInputs();updateContext(true);savePlayerPosition(true);ensurePlayerGarageState();
   const g=ensurePlayerGarageState();for(const key of Object.keys(g.slots)){const id=g.slots[key],v=vehicleById(id);if(id&&v&&!v.occupied&&!v.workshopYardStatus&&(!state.vehicles.parked?.[id]||Math.hypot(v.group.position.x-door.x,v.group.position.z-door.z)<13)){g.stored[id]=true;g.slots[key]='';setGarageVehicleStored(v,true);}}g.privateLayout=1;saveState(true);
   const parked=garageParkedEntries(),floorPlan=garageRoomFloors(parked),floors=floorPlan.length;floor=clamp(floor,0,floors-1);const heavyFloor=floorPlan[floor].heavy,depth=heavyFloor?72:48,edge=depth/2;
   const ui=document.createElement('section');ui.id='privateGarageRoom';ui.setAttribute('role','dialog');ui.setAttribute('aria-label','Interior da minha garagem');ui.innerHTML=`<header><b>MINHA GARAGEM · PISO ${floor+1}/${floors}</b><button data-garage-room-exit>VOLTAR À CASA</button></header><div data-garage-viewport></div><div class="garage-room-info" role="status">Caminhe até um veículo. Use ENTRAR, LIGAR MOTOR e dirija até a saída.</div><div class="garage-room-controls"><div data-garage-stick aria-label="Joystick esquerdo"><i></i></div><div class="garage-room-actions"><button data-garage-board disabled>ENTRAR</button><button data-garage-engine hidden>LIGAR MOTOR</button><button data-garage-gas hidden>ACELERAR</button><button data-garage-brake hidden>FREAR / RÉ</button></div></div><footer><button data-garage-floor-prev ${floor===0?'disabled':''}>PISO ANTERIOR</button><span>${parked.length} unidades estacionadas</span><button data-garage-floor-next ${floor===floors-1?'disabled':''}>PRÓXIMO PISO</button></footer>`;
@@ -98,7 +197,13 @@
   const batch=floorPlan[floor].entries,vehicles=[];let loadIndex=0,closed=false,raf=0,last=performance.now(),width=0,height=0,nearest=null;
   for(let i=0;i<(heavyFloor?6:20);i++){const bay=garageRoomBay(i,heavyFloor);for(const dx of[-2.3,2.3])box(white,bay.x+dx,.035,bay.z,.08,.02,heavyFloor?20:6.5);}
   for(const [i,e]of batch.entries()){const marked=garageRoomBay(i,brazilDepotVehicle(e.id)),bay=garageRoomParkingPose(e.id,marked,heavyFloor);sign(e.label+' · #'+e.unit,marked.x,2.0,marked.z+(marked.z<0?-3.5:3.5),5,.46).rotation.y=marked.z>0?Math.PI:0;vehicles.push({entry:e,bay,assignedBay:marked,group:null});}
-  campaignBatch(room);const party=familyCarryParty(),avatars=[];for(const id of party.members){const host=new THREE.Group();room.add(host);const avatar=familyCloneAvatar(id,host);if(avatar)avatars.push({id,host,avatar});}
+  campaignBatch(room);const party=familyCarryParty(),avatars=[];
+  const selected=familyCharacterId(state.avatar?.bodyStyle);
+  for(const id of garageAvatarRoster(selected,party)){
+   const host=new THREE.Group();room.add(host);
+   const entry=garageBuildAvatar(id,host);if(entry)avatars.push(entry);else room.remove(host);
+  }
+  s.avatars=avatars;
   const close=()=>{venueClose();personalGarage.room=null;};ui.querySelector('[data-garage-room-exit]').onclick=close;
   for(const [selector,delta]of[['[data-garage-floor-prev]',-1],['[data-garage-floor-next]',1]])ui.querySelector(selector).onclick=()=>{if(s.car){ui.querySelector('.garage-room-info').textContent='Saia do veículo antes de usar o elevador.';return;}close();openPersonalGarageRoom(floor+delta);};
   const board=ui.querySelector('[data-garage-board]'),engine=ui.querySelector('[data-garage-engine]'),gas=ui.querySelector('[data-garage-gas]'),brake=ui.querySelector('[data-garage-brake]');
@@ -115,17 +220,39 @@
    const ix=clamp(s.move.x+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),-1,1),iz=clamp(s.move.z+Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')),-1,1);let nx=s.body.x,nz=s.body.z;
    if(s.car){const accel=s.gas||keys.has('KeyW')||keys.has('ArrowUp'),back=s.brake||keys.has('KeyS')||keys.has('ArrowDown'),heavy=brazilDepotVehicle(s.car.entry.id),target=s.engine?(accel?(heavy?3.5:6):back?(heavy?-1.8:-3):0):0;s.speed+=clamp(target-s.speed,-dt*5,dt*(heavy?2.3:4));s.body.yaw+=ix*dt*(heavy?.48:1.5)*clamp(s.speed/3,-1,1);nx+=Math.sin(s.body.yaw)*s.speed*dt;nz+=Math.cos(s.body.yaw)*s.speed*dt;s.voice?.update(s.speed,accel?1:0,false,true);}
    else{const angle=s.cameraYaw,speed=3.3,dx=ix*Math.cos(angle)+iz*Math.sin(angle),dz=-ix*Math.sin(angle)+iz*Math.cos(angle);nx+=dx*dt*speed;nz+=dz*dt*speed;if(Math.hypot(dx,dz)>.1)s.body.yaw=Math.atan2(dx,dz);}
-   const radius=s.car?1.1:.35,blocked=Math.abs(nx)>32-radius||nz<-edge+2+radius||nz>edge-1&&Math.abs(nx)>9||vehicles.some(v=>v!==s.car&&v.group&&Math.abs(nx-v.bay.x)<v.bay.w+radius&&Math.abs(nz-v.bay.z)<v.bay.l+radius);
-   if(!blocked){s.body.x=nx;s.body.z=nz;}else if(s.car)s.speed=0;
+   const blocked=(x,z)=>garageRoomBlocked(vehicles,s.car,x,z,s.body.yaw,edge);
+   if(!blocked(nx,nz)){s.body.x=nx;s.body.z=nz;}
+   else{
+    // Slide along a clear wall or parking aisle instead of freezing on
+    // diagonal motion. Do not pass through parked or still-loading cars.
+    const oldX=s.body.x,oldZ=s.body.z;
+    if(!blocked(nx,oldZ))s.body.x=nx;
+    if(!blocked(s.body.x,nz))s.body.z=nz;
+    if(s.car&&s.body.x===oldX&&s.body.z===oldZ)s.speed=0;
+   }
    if(s.car){s.car.group.position.set(s.body.x,.02,s.body.z);s.car.group.rotation.y=s.body.yaw;for(const w of s.car.group.userData.wheels||[])w.rotation.x-=s.speed*dt*3;for(const w of s.car.group.userData.frontWheels||[])w.rotation.y=-ix*.35;animateBrazilTransport(s.car.group);
-    if(s.body.z>edge&&Math.abs(s.body.x)<8){const id=s.car.entry.id,v=vehicleById(id)||ensureCatalogVehicle(id),point=v&&garageDriveOutPoint(v,door);if(point){close();garageDriveOut(id,point);return;}s.speed=0;s.body.z=edge-.8;ui.querySelector('.garage-room-info').textContent='Saída ocupada. Aguarde a passagem dos veículos.';}}
+    if(s.body.z>edge&&Math.abs(s.body.x)+garageRoomVehicleExtent(s.car,s.body.yaw).x<9.6){const id=s.car.entry.id,v=vehicleById(id)||ensureCatalogVehicle(id),point=v&&garageDriveOutPoint(v,door);if(point){close();garageDriveOut(id,point);return;}s.speed=0;s.body.z=edge-.8;s.exitBlockedUntil=now+2500;ui.querySelector('.garage-room-info').textContent='Saída ocupada. Aguarde a passagem dos veículos.';}}
    nearest=vehicles.filter(v=>v.group).sort((a,b)=>Math.hypot(a.bay.x-s.body.x,a.bay.z-s.body.z)-Math.hypot(b.bay.x-s.body.x,b.bay.z-s.body.z))[0];if(nearest&&Math.hypot(nearest.bay.x-s.body.x,nearest.bay.z-s.body.z)>4.8)nearest=null;board.disabled=!s.car&&!nearest;
-   const info=ui.querySelector('.garage-room-info');info.textContent=s.car?(s.engine?'Motor ligado · dirija até a saída amarela':'Ligue o motor para sair dirigindo'):nearest?nearest.entry.label+' · unidade '+nearest.entry.unit+' · ENTRAR':`${parked.length} veículos nos pisos da garagem · caminhe até uma vaga`;
-   for(const [i,a]of avatars.entries()){if(['thiago','thamis'].includes(a.id))familyAnimateAvatar(a.avatar,null,{speed:!s.car&&Math.hypot(ix,iz)>.1?3.3:0,sitting:!!s.car,time:now/1000});if(s.car){const seat=brazilSeatOffset(s.car.entry.model,i-1),scale=brazilSeatScale(s.car.entry.model);a.host.position.copy(s.car.group.position);a.host.rotation.y=s.body.yaw;a.avatar.group.position.set(seat.x,seat.y,seat.z);a.avatar.group.scale.setScalar(a.avatar.source.scale*scale);}
-    else{a.host.position.set(s.body.x+(i?Math.cos(s.body.yaw)*i:0),0,s.body.z-(i?Math.sin(s.body.yaw)*i:0));a.host.rotation.y=s.body.yaw;a.avatar.group.scale.setScalar(a.avatar.source.scale);a.avatar.group.position.set(0,.006-a.avatar.mesh.geometry.boundingBox.min.y*a.avatar.source.scale,0);}}
+   const info=ui.querySelector('.garage-room-info');info.textContent=s.car?(now<(s.exitBlockedUntil||0)?'Saída ocupada · aguarde e tente novamente':s.engine?'Motor ligado · dirija até a saída amarela':'Ligue o motor para sair dirigindo'):nearest?nearest.entry.label+' · unidade '+nearest.entry.unit+' · ENTRAR':`${parked.length} veículos nos pisos da garagem · caminhe até uma vaga`;
+   for(const [i,a]of avatars.entries()){
+    const walking=!s.car&&Math.hypot(ix,iz)>.1;
+    if(a.avatar&&['thiago','thamis'].includes(a.id))familyAnimateAvatar(a.avatar,null,{speed:walking?3.3:0,sitting:!!s.car,time:now/1000});
+    if(a.custom)garageAnimateCustomAvatar(a.custom,walking,!!s.car,now/1000);
+    if(s.car){
+     const seat=brazilSeatOffset(s.car.entry.model,i-1),scale=brazilSeatScale(s.car.entry.model);
+     a.host.position.copy(s.car.group.position);a.host.rotation.y=s.body.yaw;
+     if(a.avatar){a.avatar.group.position.set(seat.x,seat.y,seat.z);a.avatar.group.scale.setScalar(a.avatar.source.scale*scale);}
+     else if(a.custom){a.custom.group.position.set(seat.x,seat.y,seat.z);a.custom.group.scale.copy(a.custom.scale).multiplyScalar(scale);}
+    }else{
+     a.host.position.set(s.body.x+(i?Math.cos(s.body.yaw)*i:0),0,s.body.z-(i?Math.sin(s.body.yaw)*i:0));a.host.rotation.y=s.body.yaw;
+     if(a.avatar){a.avatar.group.scale.setScalar(a.avatar.source.scale);a.avatar.group.position.set(0,.006-a.avatar.mesh.geometry.boundingBox.min.y*a.avatar.source.scale,0);}
+     else if(a.custom){a.custom.group.scale.copy(a.custom.scale);a.custom.group.position.set(0,a.custom.baseY+(walking?Math.abs(Math.sin(now/1000*9))*.035:0),0);}
+    }
+   }
+   if(!look&&now>(s.lookUntil||0))s.freeCamera=false;
    if(s.car&&!s.freeCamera&&!look&&now>(s.lookUntil||0))s.cameraYaw=lerpAngle(s.cameraYaw,s.body.yaw+Math.PI,Math.min(1,dt*3));const distance=s.car?11:10,y=1.2;cam.position.set(s.body.x+Math.sin(s.cameraYaw)*distance*Math.cos(s.cameraPitch),y+Math.sin(s.cameraPitch)*distance,s.body.z+Math.cos(s.cameraYaw)*distance*Math.cos(s.cameraPitch));cam.lookAt(s.body.x-Math.sin(s.cameraYaw)*4,y,s.body.z-Math.cos(s.cameraYaw)*4);render.render(room,cam);
   };
-  s.cleanup=()=>{if(closed)return;if(s.car)garageRememberRoomPose(s.car,heavyFloor);closed=true;cancelAnimationFrame(raf);reset();s.voice?.dispose();window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',reset);for(const a of avatars)releaseFamilyAvatarVisual(a.avatar.group);for(const v of vehicles)if(v.group)brazilDetach(v.group);for(const g of geo)g.dispose();for(const m of mats){m.map?.dispose();m.dispose();}render.dispose();render.forceContextLoss();personalGarage.room=null;};raf=requestAnimationFrame(frame);return true;
+  s.cleanup=()=>{if(closed)return;if(s.car)garageRememberRoomPose(s.car,heavyFloor);closed=true;cancelAnimationFrame(raf);reset();s.voice?.dispose();window.removeEventListener('keydown',key,true);window.removeEventListener('keyup',key,true);window.removeEventListener('blur',reset);for(const a of avatars){if(a.avatar)releaseFamilyAvatarVisual(a.avatar.group);a.host.parent?.remove(a.host);}for(const v of vehicles)if(v.group)brazilDetach(v.group);for(const g of geo)g.dispose();for(const m of mats){m.map?.dispose();m.dispose();}render.dispose();render.forceContextLoss();personalGarage.room=null;};raf=requestAnimationFrame(frame);return true;
  }
  function garageDriveOut(id,readyPoint=null){
   const e=playerVehicleCatalogEntry(id),door=worldLayoutPoint('homeGarage'),v=ensureCatalogVehicle(id);if(!e||!v||!state.vehicles.owned.includes(id))return false;
@@ -141,8 +268,13 @@
  const garageOldVehicleEnter=enterVehicle;enterVehicle=function(v=world.vehicle){const ok=garageOldVehicleEnter(v);if(ok)player.car.ignition=true;return ok;};
  const garageOldVehicleContext=updateVehicleContextButton;updateVehicleContextButton=function(){const target=garageOldVehicleContext();if(els.vehicleActionBtn){els.vehicleActionBtn.dataset.privateGaragePark=String(target?.id==='private-garage-park');if(target?.id==='private-garage-park')els.vehicleActionBtn.classList.remove('pulse');}return target;};
  const garageOldOnlineFleet=multiplayerGarageFleetSnapshot;multiplayerGarageFleetSnapshot=function(...args){return garageOldOnlineFleet(...args).filter(e=>e.status!=='garage');};
- const garageOldOpen=openPlayerGarage;openPlayerGarage=function(){const p=worldLayoutPoint('homeGarage'),home=worldLayoutPoint('home');if(currentHouse&&Math.hypot(currentHouse.x-home.x,currentHouse.z-home.z)<1){closeModal();exitHouse();player.x=p.x+8;player.z=p.z;player.y=groundHeightAt(player.x,player.z);player.vx=player.vy=player.vz=0;rememberSafePlayerPosition(true);return openPersonalGarageRoom();}if(Math.hypot(player.x-p.x,player.z-p.z)<14&&!currentHouse)return openPersonalGarageRoom();return openGarageVehicleManager();};
+ const garageOldOpen=openPlayerGarage;openPlayerGarage=function(){if(typeof inRioMap==='function'&&inRioMap())return garageOldOpen();const p=worldLayoutPoint('homeGarage'),home=worldLayoutPoint('home');if(currentHouse&&Math.hypot(currentHouse.x-home.x,currentHouse.z-home.z)<1){closeModal();exitHouse();player.x=p.x+8;player.z=p.z;player.y=groundHeightAt(player.x,player.z);player.vx=player.vy=player.vz=0;rememberSafePlayerPosition(true);return openPersonalGarageRoom();}if(Math.hypot(player.x-p.x,player.z-p.z)<14&&!currentHouse)return openPersonalGarageRoom();return openGarageVehicleManager();};
  const garageOldExpansion=updateWorldExpansion;updateWorldExpansion=function(){garageOldExpansion();garageSyncIgnition();if(!world.playerGarage)return;
   if(!world.playerGarage.privateParkingAction){const p=worldLayoutPoint('homeGarage');registerInteractable({id:'private-garage-park',type:'garage',vehicleOnly:true,icon:'🏠',label:'Estacionar na minha garagem',actionLabel:'Garagem',x:p.x+9,z:p.z,radius:5.5,priority:800,available:()=>player.vehicle&&!player.car.passengerOf&&state.vehicles.owned.includes(player.car.id),action:()=>openPersonalGarageRoom()});world.playerGarage.privateParkingAction=true;}
+  if(!world.playerGarage.privateFootAction){
+   const p=garagePedestrianApproach(worldLayoutPoint('homeGarage'));
+   registerInteractable({id:'private-garage-foot',type:'garage',icon:'🏠',label:'Entrar na minha garagem',actionLabel:'Garagem',x:p.x,z:p.z,radius:p.radius,priority:800,available:()=>!player.vehicle&&!player.boating&&!player.transit.mode&&!currentHouse&&!worldVenues.session,action:()=>openPersonalGarageRoom()});
+   world.playerGarage.privateFootAction=true;
+  }
   for(const i of world.interactables)if(i.id==='player-home-garage'||i.id==='player-home-garage-west'){i.label='Entrar na minha garagem';i.action=()=>openPersonalGarageRoom();}const sign=world.playerGarage.group?.children.find(o=>o.geometry?.type==='PlaneGeometry'&&o.position.y>2);if(sign&&!sign.userData.privateGarage){sign.material.map?.dispose();sign.material.map=signTexture('MINHA GARAGEM · ENTRADA','#173b59','#ffffff');sign.material.needsUpdate=true;sign.userData.privateGarage=true;}};
- window.OT_PERSONAL_GARAGE={diagnostics:()=>({active:!!personalGarage.room,floor:personalGarage.room?.floor,inside:personalGarage.room?{...personalGarage.room.body,vehicle:personalGarage.room.car?.entry.id,engine:personalGarage.room.engine}:null,units:garageOwnedEntries().map(e=>({id:e.id,catalogId:e.catalogId,model:e.model,unit:e.unit,stored:!!state.vehicles.garage.stored[e.id]})),lastDelivery:personalGarage.lastDelivery})};
+ window.OT_PERSONAL_GARAGE={diagnostics:()=>({active:!!personalGarage.room,floor:personalGarage.room?.floor,inside:personalGarage.room?{...personalGarage.room.body,vehicle:personalGarage.room.car?.entry.id,engine:personalGarage.room.engine,avatars:(personalGarage.room.avatars||[]).map(a=>({id:a.id,visible:a.host.visible&&!!(a.avatar?.group||a.custom?.group)?.visible,kind:a.avatar?'family':'custom'}))}:null,units:garageOwnedEntries().map(e=>({id:e.id,catalogId:e.catalogId,model:e.model,unit:e.unit,stored:!!state.vehicles.garage.stored[e.id]})),lastDelivery:personalGarage.lastDelivery})};

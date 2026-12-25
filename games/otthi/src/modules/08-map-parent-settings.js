@@ -18,7 +18,7 @@
   }
   function onlinePlayerMapLocations(){const presence=window.OTTHOS_RTDB?.getPresence?.()||{};return Object.entries(presence).filter(([,item])=>item&&Number.isFinite(Number(item.x))&&Number.isFinite(Number(item.z))).map(([uid,item])=>({id:`online-${String(uid).replace(/[^A-Za-z0-9_-]/g,'').slice(0,48)}`,name:item.name||'Jogador online',icon:'👤',group:'Jogadores online',x:Number(item.x),z:Number(item.z),navX:Number(item.x),navZ:Number(item.z),description:'Posição individual sincronizada deste participante no bairro atual.',actions:['Marcar no GPS','Encontrar o participante voluntariamente']}));}
   function currentMapLocations(){const all=[...MAP_LOCATIONS,...(typeof expansionMapLocations==='function'?expansionMapLocations():[]),...(typeof venueMapLocations==='function'?venueMapLocations():[]),...(typeof campaignMapLocations==='function'?campaignMapLocations():[]),...(typeof familyMapLocations==='function'?familyMapLocations():[]),...(window.OTTHI_ROOM_WORLD?.mapHouseLocations?.()||[]),...missionMapLocations(),...(typeof coopMissionMapLocations==='function'?coopMissionMapLocations():[]),...onlinePlayerMapLocations()];const unique=new Map();for(const loc of all)if(loc?.id)unique.set(loc.id,loc);return[...unique.values()];}
-  function mapDistance(point){ const focus=navigationFocus();return Math.round(Math.hypot(focus.x-(point.navX??point.x),focus.z-(point.navZ??point.z))); }
+  function mapDistance(point){ const focus=navigationFocus();if(state.waypoint&&world.routePath?.length&&Math.hypot((state.waypoint.navX??state.waypoint.x)-(point.navX??point.x),(state.waypoint.navZ??state.waypoint.z)-(point.navZ??point.z))<3)return Math.round(routeProgressInfo(world.routePath,focus).remaining);return Math.round(Math.hypot(focus.x-(point.navX??point.x),focus.z-(point.navZ??point.z))); }
   let mapSelectedId='';
   const mapViewState={zoom:1,panX:0,panY:0};
   function mapMarkerPlacements(locations,playerPoint,mapWidth=0,mapHeight=0){
@@ -86,6 +86,7 @@
     const details=mapLocationDetails(loc),mission=loc.missionTarget?' mission-target':'';return`<div class="map-selection detailed${mission}"><div class="map-selection-title"><b>${loc.icon} ${loc.name}</b><span>${loc.group}</span></div><p>${details.description}</p><div class="map-action-chips">${details.actions.map(action=>`<i>${action}</i>`).join('')}</div><footer><span>${mapDistance(loc)} m de distância</span><button class="btn primary compact" data-route-selected="${loc.id}">Ir para este local</button></footer></div>`;
   }
   function setWaypoint(id){
+    if(typeof inRioMap==='function'&&inRioMap())return rioFindWaypoint(id);
     const point=currentMapLocations().find(p=>p.id===id);if(!point)return;
     state.waypoint={id:point.id,name:point.name,x:point.x,z:point.z,navX:point.navX??point.x,navZ:point.navZ??point.z,arrived:false};world.routePath=navigationRoutePoints(navigationFocus(),state.waypoint);
     updateWaypointMarker();updateNavigation(0,true);saveState(true);closeModal();toast(`Destino marcado: ${point.name} • siga as setas azuis`,'good',2600);
