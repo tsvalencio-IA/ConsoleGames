@@ -2,7 +2,7 @@
     Nunca apaga caches de outro jogo/PWA; nunca intercepta Firebase externo. */
 "use strict";
 const PREFIX="thia-arcade-kart-";
-const CACHE=PREFIX+"pro-control-v37";
+const CACHE=PREFIX+"pro-control-v38-jogabilidade20261225";
 const FILES=[
 "./audio/engine-fiat-idle.ogg",
 "./audio/engine-fiat-load.ogg",
@@ -26,7 +26,7 @@ const FILES=[
 "./arcade-enhancements.css","./arcade-pause.js","./arcade-pause.css",
 "./control-modes.js","./control-modes.css",
 "./studio-fx.js","./studio-fx.css","./studio-scenes.js",
-"./mastery-gamepad.js","./mastery-gamepad.css","./pro-controls.css","./play-settings.js","./play-settings.css"];
+"./mastery-gamepad.js","./mastery-gamepad.css","./pro-controls.css","./play-settings.js","./play-settings.css","./js/core.js?v=20261225-jogabilidade1","./js/game_kart.js?v=20261225-jogabilidade1","./control-modes.js?v=20261225-jogabilidade1","./arcade-pause.js?v=20261225-jogabilidade1"];
 self.addEventListener("install",event=>{
   event.waitUntil((async()=>{
     const responses=await Promise.all(FILES.map(async path=>{
