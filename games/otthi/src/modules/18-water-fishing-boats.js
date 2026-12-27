@@ -18,11 +18,43 @@
   const BOAT_DOCK={minX:-72,maxX:-62,minZ:52.5,maxZ:55.5,exitX:-60.8,touchDistance:4.4};
   function activeBoatDock(){return world.boat?.dock||BOAT_DOCK;}
   function distanceToBoatDock(x=player.x,z=player.z){if(world.boat?.rioBerth)return rioAtBerth(world.boat,x,z);const d=activeBoatDock(),nx=clamp(x,d.minX,d.maxX),nz=clamp(z,d.minZ,d.maxZ);return Math.hypot(x-nx,z-nz);}
-  function validBoatExit(){
-    if(world.boat?.rioBerth)return rioCanMoor(world.boat,player.x,player.z,player.boat.heading)&&Math.abs(player.boat.speed)<1.05;
-    return distanceToBoatDock()<=activeBoatDock().touchDistance&&Math.abs(player.boat.speed||0)<1.3;
+  // Local exit: prefer adjacent dry deck/bank; otherwise enter normal swimming.
+  // No remote safePointNear fallback: it can teleport to an earlier checkpoint.
+  function localBoatExitPoint(craft=world.boat,x=player.x,z=player.z,heading=player.boat.heading){
+    if(!craft||![x,z,heading].every(Number.isFinite))return null;
+    const w=craft.halfWidth??1.41,l=craft.halfLength??2.27,bounds=v704WorldBounds();
+    const candidates=[];
+    for(const gap of [.62,.95,1.28,1.68]){
+      for(const side of [1,-1])for(const fore of [0,.45,-.45])candidates.push([side*(w+gap),l*fore]);
+      for(const side of [-1,1])candidates.push([0,side*(l+gap)]);
+    }
+    let swim=null;
+    for(const [u,v] of candidates){
+      const cx=x+Math.cos(heading)*u+Math.sin(heading)*v,cz=z-Math.sin(heading)*u+Math.cos(heading)*v;
+      if(cx<bounds.minX+.35||cx>bounds.maxX-.35||cz<bounds.minZ+.35||cz>bounds.maxZ-.35)continue;
+      const wet=!!waterAt(cx,cz)&&groundHeightAt(cx,cz)<=.24;
+      if(positionBlockedForPlayer(cx,cz,.34,{allowWater:wet,ignoreActor:craft}))continue;
+      let otherHull=false;
+      for(const other of world.boats?.values()||[]){
+        if(other===craft||!other.group?.visible)continue;
+        const p=other.group.position,h=Number(other.heading||0),dx=cx-p.x,dz=cz-p.z;
+        if(Math.abs(dx*Math.cos(h)-dz*Math.sin(h))<(other.halfWidth??1.18)+.38&&Math.abs(dx*Math.sin(h)+dz*Math.cos(h))<(other.halfLength??2.74)+.38){otherHull=true;break;}
+      }
+      if(otherHull)continue;
+      const point={x:cx,z:cz,y:wet?-.42:groundHeightAt(cx,cz),swimming:wet};
+      if(!wet)return point;
+      if(!swim)swim=point;
+    }
+    return swim;
   }
-  function safeBoatExitPoint(){if(world.boat?.rioBerth)return world.boat.rioBerth.step;const d=activeBoatDock();return{x:d.exitX,z:clamp(player.z,d.minZ+.25,d.maxZ-.25)};}
+  function validBoatExit(){
+    if(!player.boating||!world.boat)return false;
+    const speed=player.boat.passengerOf?Math.hypot(player.vx||0,player.vz||0):Math.abs(player.boat.speed||0);
+    return speed<1.05&&!!localBoatExitPoint();
+  }
+  function safeBoatExitPoint(){
+    return localBoatExitPoint()||(world.boat?.rioBerth?world.boat.rioBerth.step:(()=>{const d=activeBoatDock();return{x:d.exitX,z:clamp(player.z,d.minZ+.25,d.maxZ-.25)};})());
+  }
 
   function ensureFishingVisual(){
     if(fishingVisual||!playerGroup||!worldGroup)return fishingVisual;
@@ -156,9 +188,9 @@
   function updateBoatPanel(){
     const panel=ensureBoatPanel(),rioCraft=!!world.boat?.rioBerth;
     const board=['board','surf'].includes(world.boat?.kind);
-    panel.hidden=!player.boating||(rioCraft&&board);
+    panel.hidden=!player.boating||(rioCraft&&['board','surf','jet'].includes(world.boat?.kind));
     if(!player.boating)return;
-    panel.querySelector('[data-boat-exit]').hidden=rioCraft;
+    const exit=panel.querySelector('[data-boat-exit]');exit.hidden=rioCraft;setControlText(exit.querySelector('span'),'Descer');exit.setAttribute('aria-label','Desembarcar ou entrar na água');
     const passenger=!!player.boat.passengerOf,fish=panel.querySelector('[data-boat-fish]');
     fish.hidden=['board','surf','jet'].includes(world.boat?.kind);fish.disabled=passenger;
     setControlText(fish.querySelector('span'),passenger?'Passageiro':'Pescar');
@@ -168,7 +200,7 @@
     world.boat=selected;clearMovementInputs();
     player.boating=true;player.swimming=false;player.sitUntil=0;
     player.boat.passengerOf='';player.boat.passengerUid='';player.boat.passengerBotId='';
-    player.boat.heading=selected.heading||0;player.boat.speed=0;player.boat.steerVisual=0;
+    player.boat.heading=selected.heading||0;player.boat.speed=0;player.boat.steerVisual=0;player.boat.waterPhase=0;player.boat.waterRoll=0;player.boat.waterPitch=0;player.boat.waterHeave=0;player.boat.waterSide=1;
     player.x=p.x;player.z=p.z;player.y=selected.driver?.y??.18;player.facing=player.boat.heading;
     player.vx=player.vy=player.vz=0;player.grounded=true;
     updateBoatPanel();updateVehicleControlsUI();auditPlayerMode('board-boat-driver');
@@ -180,7 +212,7 @@
     if(player.transit.mode||!selected||otGames.active)return false;
     const p=selected.group.position,separate=!!selected.rioBerth;
     if(separate?!rioCanBoard(selected):Math.hypot(player.x-p.x,player.z-p.z)>(selected.boardRadius||3.6)){
-      toast('Chegue à plataforma de embarque pelo cais.','warn');return false;
+      toast('Aproxime-se da embarcação pelo cais ou nadando.','warn');return false;
     }
     if(!separate||rioMap.compact){
       const lock=await window.OTTHOS_RTDB?.claimBoat?.(selected.id);
@@ -190,8 +222,7 @@
     if(separate){
       if(rioMap.compact){state.boats.activeBoatId=selected.id;state.boats.passengerOf='';}
       rioRecordBoatPose();
-      toast(selected.kind==='surf'?'Surfe: controle a direção e aproveite as ondas perto da costa. Volte à mesma vaga para sair.':selected.kind==='board'?'Use o manche para remar. Volte à mesma vaga para sair.':
-        'Use o manche para navegar. Volte à sua vaga e freie para desembarcar.','good',3000);
+      toast(selected.kind==='surf'?'Surfe: aproveite as ondas, freie e desça na água ou na margem.':selected.kind==='board'?'Use o manche para remar. Pare e desça onde estiver.':'Navegue, freie e desça em qualquer ponto livre.','good',3000);
     }else{
       state.boats.activeBoatId=selected.id;state.boats.passengerOf='';
       const companion=nearestRideCompanion(9);if(companion)boardNpcPassenger(companion,'boat');
@@ -210,39 +241,77 @@
   }
   function exitBoat(silent=false){
     if(!player.boating)return false;
-    const rioCraft=world.boat?.rioBerth&&!player.boat.passengerOf?world.boat:null;
-    if(!silent&&!validBoatExit()){
-      toast(rioCraft?'Alinhe na vaga de embarque e freie para desembarcar.':'Encoste a lateral do barco no píer para sair com segurança.','warn',2500);
-      return false;
-    }
-    if(rioCraft){
-      const safe=safeBoatExitPoint();
-      if(rioMap.compact){
-        if(player.boat.passengerUid)window.OTTHOS_RTDB?.sendInteraction?.(player.boat.passengerUid,{type:'boatEnded'});
-        window.OTTHOS_RTDB?.releaseBoat?.(rioCraft.id);
-        releaseNpcPassenger('boat');state.boats.activeBoatId='';state.boats.passengerOf='';player.boat.passengerUid='';
+    const craft=world.boat, passengerHost=player.boat.passengerOf,hostedPassenger=player.boat.passengerUid,wasPassenger=!!passengerHost;
+    const speed=wasPassenger?Math.hypot(player.vx||0,player.vz||0):Math.abs(player.boat.speed||0);
+    const local=localBoatExitPoint(craft);
+    if(!silent&&speed>=1.05){toast('Reduza a velocidade para desembarcar aqui.','warn',2000);return false;}
+    if(!silent&&!local){toast('Sem espaço ao lado. Afaste-se um pouco do obstáculo.','warn',2200);return false;}
+    // Only the legacy emergency/recovery path can use a berth fallback.
+    const safe=local||safeBoatExitPoint();
+    if(passengerHost)window.OTTHOS_RTDB?.sendInteraction?.(passengerHost,{type:'boatPassengerLeft'});
+    else if(hostedPassenger)window.OTTHOS_RTDB?.sendInteraction?.(hostedPassenger,{type:'boatEnded'});
+    releaseNpcPassenger('boat',safe);
+    if(!wasPassenger&&craft){
+      window.OTTHOS_RTDB?.releaseBoat?.(craft.id);
+      if(craft.rioBerth){
+        if(local){rioSetBoatPose(craft,{x:player.x,z:player.z,heading:player.boat.heading});rioMapSave().aboard=null;}
+        else rioFinishMooring(craft);
+      }else{
+        craft.group.position.set(player.x,.1,player.z);craft.heading=player.boat.heading;craft.group.rotation.y=craft.heading;
       }
-      rioFinishMooring(rioCraft);clearMovementInputs();stopEngineSound();
-      player.boating=false;player.boat.speed=0;player.boat.steerVisual=0;
-      player.x=safe.x;player.z=safe.z;player.y=groundHeightAt(safe.x,safe.z);
-      player.vx=player.vy=player.vz=0;player.grounded=true;
-      rememberSafePlayerPosition(true);updateBoatPanel();updateVehicleControlsUI();auditPlayerMode('exit-boat');
-      if(!silent)toast('Você desembarcou no cais.','good',1600);
-      savePlayerPosition(true);
-      return true;
+      craft.group.rotation.x=0;craft.group.rotation.z=0;
+      state.boats.parked=state.boats.parked||{};
+      state.boats.parked[craft.id]={x:+craft.group.position.x.toFixed(2),z:+craft.group.position.z.toFixed(2),heading:+craft.heading.toFixed(4)};
     }
-    const passengerHost=player.boat.passengerOf,hostedPassenger=player.boat.passengerUid,wasPassenger=!!passengerHost;
-    if(passengerHost)window.OTTHOS_RTDB?.sendInteraction?.(passengerHost,{type:'boatPassengerLeft'});else if(hostedPassenger)window.OTTHOS_RTDB?.sendInteraction?.(hostedPassenger,{type:'boatEnded'});
-    releaseNpcPassenger('boat');input.mobilityAccelerate=false;input.mobilityBrake=false;player.boating=false;player.boat.passengerOf='';player.boat.passengerUid='';player.boat.speed=0;player.boat.steerVisual=0;state.boats.passengerOf='';state.boats.activeBoatId='';if(!wasPassenger&&world.boat)window.OTTHOS_RTDB?.releaseBoat?.(world.boat.id);if(world.boat&&!wasPassenger){world.boat.group.position.set(player.x,.1,player.z);world.boat.heading=player.boat.heading;world.boat.group.rotation.y=player.boat.heading;}
-    if(!wasPassenger&&world.boat){state.boats.parked=state.boats.parked||{};state.boats.parked[world.boat.id]={x:world.boat.group.position.x,z:world.boat.group.position.z,heading:world.boat.heading};}
-    const safe=safeBoatExitPoint();player.x=safe.x;player.z=safe.z;player.y=groundHeightAt(safe.x,safe.z);player.vx=player.vy=player.vz=0;player.grounded=true;rememberSafePlayerPosition(true);updateBoatPanel();updateVehicleControlsUI();auditPlayerMode('exit-boat');if(!silent)toast('Você desembarcou no píer.','good');saveState(true);return true;
+    clearMovementInputs();stopEngineSound();if(playerModel){playerModel.rotation.set(0,0,0);playerModel.position.x=playerModel.position.z=0;}player.boating=false;player.boat.passengerOf='';player.boat.passengerUid='';player.boat.speed=0;player.boat.steerVisual=0;state.boats.passengerOf='';state.boats.activeBoatId='';
+    player.x=safe.x;player.z=safe.z;player.swimming=!!safe.swimming;player.y=safe.y??groundHeightAt(safe.x,safe.z);
+    player.vx=player.vy=player.vz=0;player.grounded=true;player.jumpBuffer=0;
+    if(!player.swimming)rememberSafePlayerPosition(true);
+    updateBoatPanel();updateVehicleControlsUI();auditPlayerMode('exit-boat');
+    if(!silent)toast(player.swimming?'Você desembarcou e está nadando.':'Você desembarcou aqui.','good',1600);
+    savePlayerPosition(true);saveState(true);return true;
+  }
+  // Craft-specific dynamics: propulsion, drag, turning authority and surface response.
+  function aquaticMotionStep(boat,kind,command,steer,dt,craft,wave=0){
+    dt=clamp(dt,0,.10);
+    const motor=kind==='jet',sup=kind==='board',surf=kind==='surf',speed=Number(boat.speed)||0;
+    const throttle=clamp(Number(command.throttle)||0,-1,1),phase=(Number(boat.waterPhase)||0)+dt*(sup?2.8+2.4*Math.abs(throttle):surf?2.1:2.8+Math.abs(speed)*.12);
+    boat.waterPhase=phase;
+    const max=craft?.maxSpeed||8.8,reverse=craft?.reverseSpeed||3.4;
+    let next=speed;
+    if(command.brake)next=approachNumber(speed,0,(motor?6+Math.abs(speed)*.36:sup||surf?3.2+Math.abs(speed)*.42:7.2+Math.abs(speed)*.8)*dt);
+    else if(motor){
+      const thrust=(craft?.acceleration||10.5)*throttle;
+      next+= (thrust-(.22*speed+.025*speed*Math.abs(speed)))*dt;
+    }else if(sup){
+      const stroke=(.55+.45*Math.max(0,Math.sin(phase*2)))*(craft?.acceleration||4.1)*throttle;
+      next+=(stroke-.72*speed-.085*speed*Math.abs(speed))*dt;
+    }else if(surf){
+      const forward=Math.max(0,throttle),catchWave=Math.max(0,wave)*forward;
+      next+=(forward*.8+catchWave*3.8-.38*speed-.11*speed*Math.abs(speed))*dt;
+      if(throttle<0)next=approachNumber(next,0,2.1*dt);
+    }else{
+      if(throttle){const crossing=speed*throttle<-.08;next+=throttle*(craft?.acceleration??(craft?.seaGoing?11:8.5))*(crossing?1.8:1)*dt;}
+      else next*=Math.pow(.12,dt);
+    }
+    boat.speed=clamp(next,surf?0:-reverse,max);
+    if(Math.abs(boat.speed)<.025&&!throttle)boat.speed=0;
+    boat.steerVisual=lerp(boat.steerVisual||0,steer,Math.min(1,dt*(motor?5.8:4.8)));
+    const abs=Math.abs(boat.speed);
+    const authority=motor?clamp(abs/3.2,0,1)*(.20+.80*Math.abs(throttle)):surf?clamp(abs/2,0,1):sup?Math.max(clamp(abs/1.6,0,1),Math.abs(throttle)*.22):Math.max(clamp(abs/2.8,0,1),Math.abs(throttle)>.1?.12:0);
+    const rate=(motor?1.85:sup?1.25:surf?1.10:1.5)/(1+abs*(motor?.09:.075));
+    boat.heading+=boat.steerVisual*rate*authority*dt*(boat.speed<-.08?-1:1);
+    boat.waterRoll=lerp(boat.waterRoll||0,-boat.steerVisual*clamp(abs/(motor?12:4),0,1)*(motor?.20:surf?.22:.11),Math.min(1,dt*5));
+    boat.waterPitch=lerp(boat.waterPitch||0,clamp((boat.speed-speed)/Math.max(dt,.001)*-.008,-.10,.10)+Math.sin(phase)*.012,Math.min(1,dt*4));
+    boat.waterHeave=lerp(boat.waterHeave||0,Math.sin(phase)*(motor?.028:sup?.018:.025)+Math.max(0,wave)*(surf?.085:0),Math.min(1,dt*5));
+    boat.waterSide=Math.sin(phase*.5)>=0?1:-1;
   }
   function updateBoatPhysics(dt,ix,iz){
     const boat=player.boat;if(boat.passengerOf){const ghost=world.ghosts.get(boat.passengerOf),target=ghost?.userData?.target;if(!ghost||!target){boat.hostMissingAt=boat.hostMissingAt||performance.now();if(performance.now()-boat.hostMissingAt>3500){toast('O motorista saiu. Você voltou ao píer.','warn');player.x=BOAT_DOCK.exitX;player.z=54;exitBoat(true);}player.vx=player.vz=0;return;}boat.hostMissingAt=0;const tx=Number(target.x||ghost.position.x),tz=Number(target.z||ghost.position.z);player.vx=clamp((tx-player.x)*8,-18,18);player.vz=clamp((tz-player.z)*8,-18,18);boat.heading=Number(target.r||boat.heading);player.facing=boat.heading;return;}
-    // V643: mesma convenção do carro — manche para a direita vira para a direita.
-    const steer=Math.abs(ix)<.07?0:-ix,command=mobilityThrottleIntent(iz,boat.speed),throttle=command.throttle;
-    if(command.brake)boat.speed=approachNumber(boat.speed,0,(7.2+Math.abs(boat.speed)*.8)*dt);else{const crossing=boat.speed*throttle<-.08;boat.speed+=throttle*(world.boat?.acceleration??(world.boat?.seaGoing?11:8.5))*(crossing?1.8:1)*dt;if(world.boat?.kind==='surf'&&throttle>.1&&player.z<563){const shoreward=Math.max(0,-Math.cos(boat.heading)),wave=Math.max(0,Math.sin((player.z-513)*.34-performance.now()*.0017));boat.speed+=wave*shoreward*2.7*dt;}}
-    if(!throttle&&!command.brake)boat.speed*=Math.pow(.12,dt);if(Math.abs(boat.speed)<.02&&!throttle)boat.speed=0;boat.speed=clamp(boat.speed,-(world.boat?.reverseSpeed||3.4),world.boat?.maxSpeed||8.8);boat.steerVisual=lerp(boat.steerVisual||0,steer,Math.min(1,dt*6.5));const authority=Math.max(clamp(Math.abs(boat.speed)/2.8,0,1),Math.abs(throttle)>.1?.12:0);const turnRate=1.5/(1+Math.abs(boat.speed)*.075);boat.heading+=boat.steerVisual*turnRate*authority*dt*(boat.speed<-.08?-1:1);player.vx=Math.sin(boat.heading)*boat.speed;player.vz=Math.cos(boat.heading)*boat.speed;player.facing=boat.heading;updateMobilityControlLabels();
+    const steer=Math.abs(ix)<.07?0:-ix,command=mobilityThrottleIntent(iz,boat.speed),kind=world.boat?.kind;
+    const wave=kind==='surf'?Math.max(0,-Math.cos(boat.heading))*Math.max(0,Math.sin((player.z-513)*.34-performance.now()*.0017)):0;
+    aquaticMotionStep(boat,kind,command,steer,dt,world.boat,wave);
+    player.vx=Math.sin(boat.heading)*boat.speed;player.vz=Math.cos(boat.heading)*boat.speed;player.facing=boat.heading;updateMobilityControlLabels();
   }
   function constrainBoat(prevX,prevZ,previousHeading=player.boat.heading){
     if(!player.boating||player.boat.passengerOf)return;
@@ -252,6 +321,7 @@
         player.boat.speed*=-.18;player.vx=player.vz=0;
       }
       rioSetBoatPose(world.boat,{x:player.x,z:player.z,heading:player.boat.heading});
+      const craft=world.boat;if(['jet','board','surf'].includes(craft.kind)){craft.group.position.y=(['board','surf'].includes(craft.kind)?.15:.10)+(player.boat.waterHeave||0);craft.group.rotation.x=player.boat.waterPitch||0;craft.group.rotation.z=player.boat.waterRoll||0;if(craft.group.userData.aquaticHandle)craft.group.userData.aquaticHandle.rotation.y=(player.boat.steerVisual||0)*.32;}
       return;
     }
     if(!player.boat.passengerOf&&(!isInsideLakeNavigable(player.x,player.z)||world.boat?.seaGoing&&typeof seaNavigationBlocked==='function'&&seaNavigationBlocked(player.x,player.z,player.boat.heading))){player.x=prevX;player.z=prevZ;player.boat.speed*=-.18;player.vx=player.vz=0;}if(world.boat){world.boat.group.position.set(player.x,.1,player.z);world.boat.group.rotation.y=player.boat.heading;world.boat.heading=player.boat.heading;state.boats.parked=state.boats.parked||{};state.boats.parked[world.boat.id]={x:+player.x.toFixed(2),z:+player.z.toFixed(2),heading:+player.boat.heading.toFixed(3)};}state.boats.lastPosition={x:+player.x.toFixed(2),z:+player.z.toFixed(2),heading:+player.boat.heading.toFixed(3)};}

@@ -94,12 +94,12 @@
   function updateMobilityControlLabels(){
     if(typeof syncSportControlsV705==='function'&&syncSportControlsV705())return;
     const mobility=mobilityDriverActive(),isBoat=player.boating&&!player.boat.passengerOf,speed=isBoat?Number(player.boat.speed||0):Number(player.car.speed||0);
-    const paddling=isBoat&&world.boat?.kind==='board';
+    const paddling=isBoat&&world.boat?.kind==='board',surfing=isBoat&&world.boat?.kind==='surf';
     const runIcon=$('b',els.runBtn),runLabel=$('span',els.runBtn),jumpIcon=$('b',els.jumpBtn),jumpLabel=$('span',els.jumpBtn),actionIcon=$('b',els.actionBtn),actionLabel=$('span',els.actionBtn);
-    if(mobility){setControlText(runIcon,'▲');setControlText(runLabel,paddling?'Remar':'Acelerar');setControlText(jumpIcon,speed>.04?'■':'▼');setControlText(jumpLabel,speed>.04?'Freio':'Ré');setControlText(actionIcon,isBoat?'🛶':'🚗');setControlText(actionLabel,'Sair');}
+    if(mobility){setControlText(runIcon,'▲');setControlText(runLabel,paddling?'Remar':surfing?'Onda':'Acelerar');setControlText(jumpIcon,speed>.04?'■':'▼');setControlText(jumpLabel,speed>.04||surfing?'Freio':'Ré');setControlText(actionIcon,isBoat?'🛶':'🚗');setControlText(actionLabel,isBoat?'Descer':'Sair');}
     else{setControlText(runIcon,'🏃');setControlText(runLabel,'Correr');setControlText(jumpIcon,'⬆');setControlText(jumpLabel,'Pular');}
     els.runBtn?.classList.toggle('mobility-accelerate',mobility);els.runBtn?.classList.toggle('active',mobility?input.mobilityAccelerate:sprintRequested());els.jumpBtn?.classList.toggle('mobility-brake',mobility);els.jumpBtn?.classList.toggle('active',mobility&&input.mobilityBrake);
-    setControlAttribute(els.runBtn,'aria-label',mobility?(paddling?'Remar':`Acelerar ${isBoat?'barco':'veículo'}`):'Correr');setControlAttribute(els.jumpBtn,'aria-label',mobility?(speed>.04?'Frear':'Engatar ré'):'Pular');
+    setControlAttribute(els.runBtn,'aria-label',mobility?(paddling?'Remar':surfing?'Aproveitar onda':`Acelerar ${isBoat?'barco':'veículo'}`):'Correr');setControlAttribute(els.jumpBtn,'aria-label',mobility?(speed>.04||surfing?'Frear':'Engatar ré'):'Pular');
   }
   function updateVehicleControlsUI(){
     document.body.classList.toggle('mode-paddle',player.boating&&world.boat?.kind==='board');

@@ -455,7 +455,7 @@
       }
     }
     const near=Math.hypot(focus.x+100,focus.z-500)<290;
-    port.root.visible=near;for(const b of port.craft)b.group.visible=near||(player.boating&&world.boat===b);
+    port.root.visible=near;for(const b of port.craft)b.group.visible=near||(player.boating&&world.boat===b)||Math.hypot(focus.x-b.group.position.x,focus.z-b.group.position.z)<260;
     for(const s of port.ships)s.group.visible=Math.hypot(focus.x-s.x,focus.z-s.z)<310;
     if(near){
       const s=port.ships[1],phase=s.phase+dt*.025,x=-100+80*Math.cos(phase),z=620+25*Math.sin(phase),heading=Math.atan2(-80*Math.sin(phase),25*Math.cos(phase));

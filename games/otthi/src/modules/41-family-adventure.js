@@ -163,10 +163,10 @@
     if(visual){
       if(avatarLayer)avatarLayer.visible=false;
       const active=performance.now()<player.emoteUntil;
-      familyAnimateAvatar(visual,playerModel.userData.parts,{speed:player.vehicle||player.boating||player.swimming?0:Math.hypot(player.vx,player.vz),run:!!input.isSprinting,jump:!player.grounded,emote:active?player.emoteType:'',special:active||player.swimming||!!fishingVisual?.active,sitting:performance.now()<player.sitUntil||player.boating&&world.boat?.rioBerth&&world.boat.kind!=='board',time:animTime});
+      familyAnimateAvatar(visual,playerModel.userData.parts,{speed:player.vehicle||player.boating||player.swimming?0:Math.hypot(player.vx,player.vz),run:!!input.isSprinting,jump:!player.grounded,emote:active?player.emoteType:'',special:active||player.swimming||!!fishingVisual?.active,sitting:performance.now()<player.sitUntil||player.boating&&world.boat?.rioBerth&&!['board','surf'].includes(world.boat.kind),time:animTime});
       familyAttachTool(visual,toolVisual);
     }
-    if(typeof inRioMap==='function'&&inRioMap()&&playerModel)rioBoatRiderPose(visual);
+    if(playerModel&&((typeof inRioMap==='function'&&inRioMap())||(typeof rioCompactWorld==='function'&&rioCompactWorld())))rioBoatRiderPose(visual);
     for(const ghost of world.ghosts.values()){ // .17: ghost remoto anima no leve
       const v=ghost.userData.familyAvatar;if(!v)continue;const target=ghost.userData.target||{},pose=ghost.userData.v2Pose||{},emote=performance.now()<Number(ghost.userData.emoteUntil||0)?ghost.userData.emoteType:String(target.actionMode||'');
       const moving=Math.hypot(Number(pose.vx||0),Number(pose.vz||0))>.2||Math.hypot(ghost.position.x-Number(v.lastX??ghost.position.x),ghost.position.z-Number(v.lastZ??ghost.position.z))>.001;

@@ -31,6 +31,7 @@ const boatSource=fs.readFileSync(path.join(ROOT,'src/modules/18-water-fishing-bo
 const functions=[
   extractFunction(vehicleSource,'mobilityThrottleIntent'),
   extractFunction(vehicleSource,'updateVehiclePhysics'),
+  extractFunction(boatSource,'aquaticMotionStep'),
   extractFunction(boatSource,'updateBoatPhysics')
 ].join('\n');
 

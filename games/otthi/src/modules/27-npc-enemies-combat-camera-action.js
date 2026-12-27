@@ -17,15 +17,15 @@
   function boardNpcPassenger(npc,kind){
     if(!npc)return false;const current=kind==='boat'?player.boat:player.car;if(current.passengerBotId||(kind==='boat'?!!current.passengerUid:!vehicleHasPassengerSeat()))return false;current.passengerBotId=npc.id;npc.passengerMode=kind;npc.pendingRide=false;npc.following=false;if(npc.mobility?.ride)npc.mobility.ride.visible=false;toast(`${npc.name} entrou como passageiro no ${kind==='boat'?'barco':'carro'}.`,'good',2300);saveState();return true;
   }
-  function releaseNpcPassenger(kind){
+  function releaseNpcPassenger(kind,boatExit=null){
     const current=kind==='boat'?player.boat:player.car,id=current.passengerBotId;
     if(!id)return;
     const npc=world.npcs.find(n=>n.id===id);
     if(npc){
-      const dock=kind==='boat'?safeBoatExitPoint():null;
-      const exit=dock?safePointNear(dock.x,dock.z+1.2,{ignoreTraffic:true,allowWater:false,radius:.3}):
+      const dock=kind==='boat'?(boatExit||safeBoatExitPoint()):null;
+      const exit=dock?(dock.swimming?{x:dock.x,z:dock.z,y:-.42}:safePointNear(dock.x,dock.z+1.2,{ignoreTraffic:true,allowWater:false,radius:.3})):
         {x:player.x+1.8,z:player.z,y:groundHeightAt(player.x+1.8,player.z)};
-      npc.passengerMode='';npc.group.position.set(exit.x,exit.y,exit.z);
+      npc.passengerMode='';if(dock?.swimming)npc.lifeAction='swim';npc.group.position.set(exit.x,exit.y,exit.z);
       npc.baseX=exit.x;npc.baseZ=exit.z;
       if(npc.mobility?.ride)npc.mobility.ride.visible=true;
     }
@@ -299,9 +299,9 @@
     if(activeRace)return null;
     if(player.transit.mode==='metro')return null;
     if(player.transit.mode==='bus')return{id:'request-bus-stop',type:'bus',icon:'🔔',label:player.transit.requestStop?'Parada já solicitada':'Pedir próxima parada',radius:999,priority:999,action:()=>{player.transit.requestStop=true;updateTransitPanel();toast('Parada solicitada.','good',1200);}};
-    if(player.boating&&world.boat?.rioBerth)return {id:'exit-boat',type:'boat',icon:'🛶',label:'Desembarcar na vaga do cais',
+    if(player.boating&&world.boat?.rioBerth)return {id:'exit-boat',type:'boat',icon:'🛶',label:'Desembarcar aqui',actionLabel:'Descer',
       radius:999,priority:999,action:exitBoat};
-    if(player.boating){const free=!player.boat.passengerOf&&!player.boat.passengerUid&&!player.boat.passengerBotId,remote=free?nearestRemotePlayer():null,npc=free?nearestBoardableNpc():null;if(remote)return{id:`boat-remote-${remote.uid}`,type:'remote-player',icon:'🌐',label:`Convidar ${remote.ghost.userData.displayName||'Jogador'} para o barco`,radius:999,priority:1001,action:()=>openRemotePlayerActions(remote.uid,remote.ghost)};if(npc)return{id:`boat-invite-${npc.id}`,type:'boat',icon:'🛶',label:`Convidar ${npc.name} para o barco`,radius:999,priority:1000,action:()=>boardNpcPassenger(npc,'boat')};return{id:'exit-boat',type:'boat',icon:'🛶',label:'Sair do barco no píer',radius:999,priority:999,action:exitBoat};}
+    if(player.boating){const free=!player.boat.passengerOf&&!player.boat.passengerUid&&!player.boat.passengerBotId,remote=free?nearestRemotePlayer():null,npc=free?nearestBoardableNpc():null;if(remote)return{id:`boat-remote-${remote.uid}`,type:'remote-player',icon:'🌐',label:`Convidar ${remote.ghost.userData.displayName||'Jogador'} para o barco`,radius:999,priority:1001,action:()=>openRemotePlayerActions(remote.uid,remote.ghost)};if(npc)return{id:`boat-invite-${npc.id}`,type:'boat',icon:'🛶',label:`Convidar ${npc.name} para o barco`,radius:999,priority:1000,action:()=>boardNpcPassenger(npc,'boat')};return{id:'exit-boat',type:'boat',icon:'🛶',label:'Desembarcar aqui',actionLabel:'Descer',radius:999,priority:999,action:exitBoat};}
     if(player.vehicle)return{id:'exit-vehicle',type:'vehicle',icon:'🚗',label:'Sair do carro',actionLabel:'Sair',radius:999,priority:999,action:exitVehicle};
     if(buildMode)return{id:'place-build',type:'build',icon:'🧱',label:`Confirmar ${BUILD_RECIPES[buildMode]?.name||'construção'}`,radius:999,priority:999,action:placeBuild};
     const remote=nearestRemotePlayer();if(remote)return{id:`remote-${remote.uid}`,type:'remote-player',icon:'🌐',label:`Interagir: ${remote.ghost.userData.displayName||'Jogador'}`,radius:2.8,priority:980,x:remote.ghost.position.x,z:remote.ghost.position.z,action:()=>openRemotePlayerActions(remote.uid,remote.ghost)};
