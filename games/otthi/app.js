@@ -13267,7 +13267,7 @@ function build(T,key,H){
       familyAnimateAvatar(visual,playerModel.userData.parts,{speed:player.vehicle||player.boating||player.swimming?0:Math.hypot(player.vx,player.vz),run:!!input.isSprinting,jump:!player.grounded,emote:active?player.emoteType:'',special:active||player.swimming||!!fishingVisual?.active,sitting:performance.now()<player.sitUntil||player.boating&&world.boat?.rioBerth&&!['board','surf'].includes(world.boat.kind),time:animTime});
       familyAttachTool(visual,toolVisual);
     }
-    if(playerModel&&((typeof inRioMap==='function'&&inRioMap())||(typeof rioCompactWorld==='function'&&rioCompactWorld())))rioBoatRiderPose(visual);
+    if(playerModel&&(world.boat?.rioBerth||playerModel.userData.jetRiderScale||(typeof inRioMap==='function'&&inRioMap())||(typeof rioCompactWorld==='function'&&rioCompactWorld())))rioBoatRiderPose(visual);
     for(const ghost of world.ghosts.values()){ // .17: ghost remoto anima no leve
       const v=ghost.userData.familyAvatar;if(!v)continue;const target=ghost.userData.target||{},pose=ghost.userData.v2Pose||{},emote=performance.now()<Number(ghost.userData.emoteUntil||0)?ghost.userData.emoteType:String(target.actionMode||'');
       const moving=Math.hypot(Number(pose.vx||0),Number(pose.vz||0))>.2||Math.hypot(ghost.position.x-Number(v.lastX??ghost.position.x),ghost.position.z-Number(v.lastZ??ghost.position.z))>.001;
@@ -23023,12 +23023,12 @@ function precompile(T,renderer,scene,camera,timings){
     const cowl=new THREE.Mesh(new THREE.SphereGeometry(1,18,10),blue);cowl.scale.set(.46,.33,.79);cowl.position.set(0,.48,.55);root.add(cowl);
     const seat=new THREE.Mesh(new THREE.SphereGeometry(1,16,8),dark);seat.scale.set(.26,.14,.64);seat.position.set(0,.56,-.35);root.add(seat);
     for(const side of[-1,1])campaignBox(root,dark,side*.39,.36,-.34,.20,.075,.91);
-    campaignCylinder(root,metal,0,.79,.57,.045,.37);
-    const handle=new THREE.Group();handle.position.set(0,.99,.57);root.add(handle);root.userData.aquaticHandle=handle;
+    campaignCylinder(root,metal,0,.825,.23,.045,.41);
+    const handle=new THREE.Group();handle.position.set(0,1.025,.23);root.add(handle);root.userData.aquaticHandle=handle;
     campaignBox(handle,metal,0,0,0,.66,.045,.055);
     for(const side of[-1,1]){campaignBox(handle,dark,side*.30,0,0,.17,.075,.08);for(let i=0;i<5;i++)campaignBox(handle,metal,side*(.24+i*.025),0,.043,.008,.05,.01);}
-    campaignBox(root,dark,0,.81,.76,.26,.055,.19);
-    campaignBox(root,campaignMaterial(0x61d3ea,.25),0,.843,.76,.17,.012,.105);
+    campaignBox(root,dark,0,.81,.53,.26,.055,.19);
+    campaignBox(root,campaignMaterial(0x61d3ea,.25),0,.843,.53,.17,.012,.105);
     for(const side of[-1,1])for(let i=0;i<7;i++)campaignBox(root,dark,side*.39,.405,-.69+i*.105,.17,.013,.022);
     campaignBox(root,blue,0,.22,-1.55,.39,.16,.14);
     const jetNozzle=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,.22,18,1,true),metal);jetNozzle.rotation.x=Math.PI/2;jetNozzle.position.set(0,.035,-1.54);root.add(jetNozzle);
@@ -23266,29 +23266,93 @@ function precompile(T,renderer,scene,camera,timings){
     wake.userData.foam.material.opacity=(jet?.66:surf?.44:.24)*intensity;
   }
 
+  // Anatomical two-segment IK, using actual anchor points transformed from the hull.
+  // The pose follows hull pitch, yaw and roll rather than independent world offsets.
+  function rioRiderAim(joint,rest,target){
+    const parent=joint.parent;parent.updateWorldMatrix(true,false);
+    const direction=parent.worldToLocal(target.clone()).sub(joint.position).normalize();
+    joint.quaternion.setFromUnitVectors(rest.clone().normalize(),direction);
+    joint.updateWorldMatrix(false,true);
+  }
+  function rioRiderTwoLink(first,second,end,target,pole){
+    first.updateWorldMatrix(true,true);
+    const a=first.getWorldPosition(new THREE.Vector3()),b=second.getWorldPosition(new THREE.Vector3()),c=end.getWorldPosition(new THREE.Vector3());
+    const l1=a.distanceTo(b),l2=b.distanceTo(c),delta=target.clone().sub(a),dist=delta.length();
+    if(l1<.001||l2<.001||dist<.001)return;
+    const axis=delta.multiplyScalar(1/dist),d=clamp(dist,Math.abs(l1-l2)+.0001,l1+l2-.0001);
+    const along=(l1*l1-l2*l2+d*d)/(2*d),height=Math.sqrt(Math.max(0,l1*l1-along*along));
+    const bend=pole.clone().sub(a);bend.addScaledVector(axis,-bend.dot(axis));
+    if(bend.lengthSq()<.000001)bend.set(0,1,0).addScaledVector(axis,-axis.y);
+    const elbow=a.clone().addScaledVector(axis,along).addScaledVector(bend.normalize(),height);
+    rioRiderAim(first,second.position,elbow);
+    rioRiderAim(second,end.position,a.clone().addScaledVector(axis,d));
+  }
+  function rioRiderPlaceModel(craft,localAnchor,visual,lean=0){
+    const group=craft.group;group.updateWorldMatrix(true,true);playerGroup.updateWorldMatrix(true,true);
+    const hullQ=group.getWorldQuaternion(new THREE.Quaternion());
+    playerModel.quaternion.copy(playerGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(hullQ))
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),lean));
+    playerModel.position.set(0,0,0);playerModel.updateWorldMatrix(true,true);
+    // Match the pelvis to the saddle instead of estimating the vertical offset.
+    const current=visual?visual.byName.hips.localToWorld(new THREE.Vector3(0,1.18,0)):playerModel.localToWorld(new THREE.Vector3(0,.94,0));
+    playerModel.position.add(playerGroup.worldToLocal(group.localToWorld(localAnchor.clone())).sub(playerGroup.worldToLocal(current)));
+    playerModel.updateWorldMatrix(true,true);
+  }
+  function rioJetRiderPose(boat,visual){
+    const hull=boat.group,handle=hull.userData.aquaticHandle;
+    if(!handle)return;
+    playerGroup.scale.setScalar(1);
+    if(visual?.byName){
+      const rig=visual.byName,scale=visual.group.getWorldScale(new THREE.Vector3()).x,lean=.41;
+      rioRiderPlaceModel(boat,new THREE.Vector3(0,.81,-.18),visual,lean);
+      const q=hull.getWorldQuaternion(new THREE.Quaternion());
+      for(const side of [-1,1]){
+        const hand=rig['hand'+side],foot=rig['ankle'+side];
+        // Wrist sits immediately behind the centre of the rubber grip.
+        const grip=handle.localToWorld(new THREE.Vector3(side*.30,0,0));
+        const handQ=handle.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2));
+        const wrist=grip.clone().sub(new THREE.Vector3(0,-.070,0).multiplyScalar(scale).applyQuaternion(handQ));
+        rioRiderTwoLink(rig['shoulder'+side],rig['elbow'+side],hand,wrist,hull.localToWorld(new THREE.Vector3(side*.65,.60,.05)));
+        hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(handQ));
+        for(let i=0;i<4;i++)rig['finger'+side+'-'+i]?.rotation.set(-.72-i*.055,0,0);
+        // The sole lands on the tread, with the knee bent and pointing forward.
+        const ankle=hull.localToWorld(new THREE.Vector3(side*.39,.42,-.03)).add(new THREE.Vector3(0,.078*scale,0).applyQuaternion(q));
+        rioRiderTwoLink(rig['hip'+side],rig['knee'+side],foot,ankle,hull.localToWorld(new THREE.Vector3(side*.43,.72,.70)));
+        foot.quaternion.copy(foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+      }
+      return;
+    }
+    const parts=playerModel.userData.parts;if(!parts)return;
+    // The rigid toy model's limbs are not articulated; keep its normal silhouette,
+    // fit its proportions to the saddle and reach the actual grip with each arm.
+    playerModel.scale.setScalar(.60);
+    rioRiderPlaceModel(boat,new THREE.Vector3(0,.78,-.14),null,.15);
+    for(const side of [-1,1]){
+      const arm=side<0?parts.leftArm:parts.rightArm,leg=side<0?parts.leftLeg:parts.rightLeg;
+      rioRiderAim(arm,new THREE.Vector3(0,-.82,.02),handle.localToWorld(new THREE.Vector3(side*.30,0,0)));
+      rioRiderAim(leg,new THREE.Vector3(0,-.82,.09),hull.localToWorld(new THREE.Vector3(side*.39,.42,-.03)));
+    }
+  }
   function rioBoatRiderPose(visual){
     const boat=player.boating&&world.boat?.rioBerth?world.boat:null,paddle=rioMap.coastalDock?.paddle;
     rioAquaticWake(boat);
-    if(!paddle)return;
-    paddle.visible=boat?.kind==='board';
-    if(!boat){playerModel.position.x=0;playerModel.position.z=0;return;}
+    if(paddle)paddle.visible=boat?.kind==='board';
+    if(!boat){if(playerModel.userData.jetRiderScale){playerModel.scale.setScalar(1);delete playerModel.userData.jetRiderScale;}playerModel.position.x=0;playerModel.position.z=0;return;}
     const p=boat.driver,board=boat.kind==='board',surf=boat.kind==='surf';
     playerModel.position.set(p.x||0,(playerModel.userData.baseY||0)+(board||surf?0:-.47)+(player.boat.waterHeave||0),p.z||0);
     playerModel.rotation.x=player.boat.waterPitch||0;playerModel.rotation.z=player.boat.waterRoll||0;playerModel.rotation.y=0;
-    if(boat.kind==='jet'){
-      const rig=visual?.byName,parts=playerModel.userData.parts;
-      if(!rig){playerModel.position.y-=.20;playerModel.rotation.x=(player.boat.waterPitch||0)+.13;}
-      if(rig){const steer=player.boat.steerVisual||0;rig.shoulder1.rotation.set(-1.12+steer*.12,0,-.18);rig['shoulder-1'].rotation.set(-1.12-steer*.12,0,.18);for(const side of[-1,1]){rig['hip'+side].rotation.set(-1.12,0,side*.24);rig['knee'+side].rotation.x=1.22;}}
-      else if(parts){const steer=player.boat.steerVisual||0;parts.rightArm.rotation.set(-1.29+steer*.12,0,-.20);parts.leftArm.rotation.set(-1.29-steer*.12,0,.20);parts.rightLeg.rotation.set(-.92,0,.22);parts.leftLeg.rotation.set(-.92,0,-.22);}
-      return;
+    if(boat.kind==='jet'&&!player.boat.passengerOf){
+      if(!visual){playerModel.userData.jetRiderScale=true;}
+      rioJetRiderPose(boat,visual);return;
     }
+    if(playerModel.userData.jetRiderScale){playerModel.scale.setScalar(1);delete playerModel.userData.jetRiderScale;}
     if(surf){
       const rig=visual?.byName,parts=playerModel.userData.parts,lean=player.boat.steerVisual||0;
       if(rig){for(const side of[-1,1]){rig['shoulder'+side].rotation.set(-.25,0,-side*.95);rig['hip'+side].rotation.x=-.28;rig['knee'+side].rotation.x=.48;}}
       else if(parts){parts.rightArm.rotation.set(-.25,0,-.95);parts.leftArm.rotation.set(-.25,0,.95);parts.rightLeg.rotation.set(-.14,0,.17);parts.leftLeg.rotation.set(.14,0,-.17);}
       playerModel.rotation.y=Math.PI/2;playerModel.rotation.z=(player.boat.waterRoll||0)+lean*.08;return;
     }
-    if(!board)return;
+    if(!board||!paddle)return;
     const stroke=Math.sin((player.boat.waterPhase||0)*2)*clamp(Math.abs(player.boat.speed)/1.2,0,1),side=player.boat.waterSide||1;
     const rig=visual?.byName,parts=playerModel.userData.parts;
     if(rig){

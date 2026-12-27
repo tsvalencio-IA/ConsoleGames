@@ -388,7 +388,7 @@
       "description": "Família: personagens aprovados, aventuras no mundo e estado compartilhado",
       "startLine": 0,
       "endLine": 0,
-      "sha256Body": "7bc2ea590169748122fcf4b0dcc386243cbeecc5672565282ca66b3b71964332"
+      "sha256Body": "52f3b55d9a5fec11fb280f89332b50feb16262557221db45c68bc4a1f00f2abd"
     },
     {
       "file": "src/modules/42-ot-games-modes.js",
@@ -699,7 +699,7 @@
     },
     {
       "file": "src/modules/92-rio-waterfront.js",
-      "sha256Body": "7e4e7878aa4c472af218a40b0b6cb7f2a10fb3855a8456bd0bfccbd51d558316"
+      "sha256Body": "454345ffd42461d313c135b007211c93b1a460db4680f865e2077f0e8723bd83"
     },
     {
       "file": "src/modules/93-rio-city-services.js",
