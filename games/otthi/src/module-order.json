@@ -388,7 +388,7 @@
       "description": "Família: personagens aprovados, aventuras no mundo e estado compartilhado",
       "startLine": 0,
       "endLine": 0,
-      "sha256Body": "da5eb92d78f6d5fea79b4d8cda0b63b87f6a05ed5684e787d96c684b953d08bb"
+      "sha256Body": "7c843041ce7c307b818f0766b09f9667ad9a92ba242fa597272af977e8d0d358"
     },
     {
       "file": "src/modules/42-ot-games-modes.js",
@@ -458,7 +458,7 @@
       "startLine": 0,
       "endLine": 0,
       "description": "Família embarcada nos veículos reais",
-      "sha256Body": "c04ca9b483a8dd1065c0759d5cf013fa237cf4cfbaa8e1974bd565bcb50b0ee3"
+      "sha256Body": "db052e156409df49eb830a941d1adf41ea7ede8f04d668185fae25caf3f12c93"
     },
     {
       "file": "src/modules/49-brazilian-vehicles.js",
@@ -699,7 +699,7 @@
     },
     {
       "file": "src/modules/92-rio-waterfront.js",
-      "sha256Body": "454345ffd42461d313c135b007211c93b1a460db4680f865e2077f0e8723bd83"
+      "sha256Body": "fc4d6f0307fdd4790c376acac7fbd584e0138dc262a3a08a8a22eb13dd0271ee"
     },
     {
       "file": "src/modules/93-rio-city-services.js",

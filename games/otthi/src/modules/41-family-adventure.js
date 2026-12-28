@@ -167,9 +167,9 @@
       familyAttachTool(visual,toolVisual);
     }
     if(playerModel&&(world.boat?.rioBerth||playerModel.userData.jetRiderScale||(typeof inRioMap==='function'&&inRioMap())||(typeof rioCompactWorld==='function'&&rioCompactWorld())))rioBoatRiderPose(visual);
-    // Keep the actual customized pilot visible on the jet ski even when the
+    // Keep the actual customized pilot visible on a jet ski or SUP even when the
     // active family party maintains its own separate actor for the controller.
-    if(playerModel&&player.boating&&!player.boat.passengerOf&&world.boat?.rioBerth&&world.boat.kind==='jet'){
+    if(playerModel&&player.boating&&!player.boat.passengerOf&&world.boat?.rioBerth&&['jet','board'].includes(world.boat.kind)){
       const localRide=familyCarry.ride;
       if(localRide?.owner===sharedWorldOwnId()&&localRide.kind==='boat'){
         const duplicate=familyWorld.actors[localRide.controller];
