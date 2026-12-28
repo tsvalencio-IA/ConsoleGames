@@ -167,6 +167,17 @@
       familyAttachTool(visual,toolVisual);
     }
     if(playerModel&&(world.boat?.rioBerth||playerModel.userData.jetRiderScale||(typeof inRioMap==='function'&&inRioMap())||(typeof rioCompactWorld==='function'&&rioCompactWorld())))rioBoatRiderPose(visual);
+    // Keep the actual customized pilot visible on the jet ski even when the
+    // active family party maintains its own separate actor for the controller.
+    if(playerModel&&player.boating&&!player.boat.passengerOf&&world.boat?.rioBerth&&world.boat.kind==='jet'){
+      const localRide=familyCarry.ride;
+      if(localRide?.owner===sharedWorldOwnId()&&localRide.kind==='boat'){
+        const duplicate=familyWorld.actors[localRide.controller];
+        if(duplicate){duplicate.group.visible=false;if(duplicate.shadow)duplicate.shadow.visible=false;if(duplicate.label)duplicate.label.visible=false;}
+      }
+      playerModel.visible=true;
+      if(visual&&avatarLayer)avatarLayer.visible=false;
+    }
     for(const ghost of world.ghosts.values()){ // .17: ghost remoto anima no leve
       const v=ghost.userData.familyAvatar;if(!v)continue;const target=ghost.userData.target||{},pose=ghost.userData.v2Pose||{},emote=performance.now()<Number(ghost.userData.emoteUntil||0)?ghost.userData.emoteType:String(target.actionMode||'');
       const moving=Math.hypot(Number(pose.vx||0),Number(pose.vz||0))>.2||Math.hypot(ghost.position.x-Number(v.lastX??ghost.position.x),ghost.position.z-Number(v.lastZ??ghost.position.z))>.001;

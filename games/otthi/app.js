@@ -13268,6 +13268,17 @@ function build(T,key,H){
       familyAttachTool(visual,toolVisual);
     }
     if(playerModel&&(world.boat?.rioBerth||playerModel.userData.jetRiderScale||(typeof inRioMap==='function'&&inRioMap())||(typeof rioCompactWorld==='function'&&rioCompactWorld())))rioBoatRiderPose(visual);
+    // Keep the actual customized pilot visible on the jet ski even when the
+    // active family party maintains its own separate actor for the controller.
+    if(playerModel&&player.boating&&!player.boat.passengerOf&&world.boat?.rioBerth&&world.boat.kind==='jet'){
+      const localRide=familyCarry.ride;
+      if(localRide?.owner===sharedWorldOwnId()&&localRide.kind==='boat'){
+        const duplicate=familyWorld.actors[localRide.controller];
+        if(duplicate){duplicate.group.visible=false;if(duplicate.shadow)duplicate.shadow.visible=false;if(duplicate.label)duplicate.label.visible=false;}
+      }
+      playerModel.visible=true;
+      if(visual&&avatarLayer)avatarLayer.visible=false;
+    }
     for(const ghost of world.ghosts.values()){ // .17: ghost remoto anima no leve
       const v=ghost.userData.familyAvatar;if(!v)continue;const target=ghost.userData.target||{},pose=ghost.userData.v2Pose||{},emote=performance.now()<Number(ghost.userData.emoteUntil||0)?ghost.userData.emoteType:String(target.actionMode||'');
       const moving=Math.hypot(Number(pose.vx||0),Number(pose.vz||0))>.2||Math.hypot(ghost.position.x-Number(v.lastX??ghost.position.x),ghost.position.z-Number(v.lastZ??ghost.position.z))>.001;
@@ -15325,9 +15336,12 @@ function precompile(T,renderer,scene,camera,timings){
     const owner=familyWorld.walkOwner,transport=familyRideForOwner(owner),members=familyWorld.walkMembers,controller=familyWorld.walkController||(owner===sharedWorldOwnId()?familyCarryParty().controller:remotePresence.get(owner)?.familyParty?.controller)||'thiago';for(const a of Object.values(familyWorld.actors))a.ridePose=null;
     if(!transport||!members.length){if(familyCarry.ride){familyCarryExit();if(familyCarry.ride.kind==='boat'&&familyCarry.ride.owner===sharedWorldOwnId()){if(playerModel)playerModel.visible=true;if(avatarLayer)avatarLayer.visible=true;}}familyCarry.ride=null;familyCarry.key='';familyWorld.ride=null;return;}
     const key=owner+':'+transport.kind+':'+transport.id;if(key!==familyCarry.key){familyWorld.ball=null;familyCarry.key=key;}
-    if(transport.kind==='boat'&&owner===sharedWorldOwnId()){if(playerModel)playerModel.visible=false;if(avatarLayer)avatarLayer.visible=false;}
+    // A jet ski already has a dedicated, hull-anchored local pilot rig.
+    // The generic family boat actor uses a side seat and would conceal it.
+    const localJetPilot=transport.kind==='boat'&&owner===sharedWorldOwnId()&&player.boating&&!player.boat.passengerOf&&world.boat?.rioBerth&&world.boat.kind==='jet';
+    if(transport.kind==='boat'&&owner===sharedWorldOwnId()){if(playerModel)playerModel.visible=!!localJetPilot;if(avatarLayer)avatarLayer.visible=false;}
     const seats=familyCarrySeats(transport,members,controller,owner),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-(transport.pitch||0),transport.yaw,transport.roll||0,'YXZ'));familyWorld.ride=familyCarry.ride={owner,kind:transport.kind,mode:transport.mode||'',id:transport.id,members:[...members],controller,hostUid:transport.hostUid};
-    for(const id of members){const a=familyWorld.actors[id],s=seats[id];if(!a||!s)continue;const p=new THREE.Vector3(s.x,s.y,s.z).applyQuaternion(q);a.x=transport.x+p.x;a.z=transport.z+p.z;a.heading=transport.yaw;a.moving=0;a.ridePose={x:a.x,y:transport.y+p.y,z:a.z,q,scale:transport.kind==='aircraft'?(transport.mode==='balloon'?.65:.24):transport.brazilModel?(typeof brazilSeatScale==='function'?brazilSeatScale(transport.brazilModel):transport.brazilModel==='gol'?.33:transport.brazilModel==='kombi'?.40:.36):.45,seat:{...s},vehicleId:transport.id};}
+    for(const id of members){const a=familyWorld.actors[id],s=seats[id];if(!a||!s)continue;if(localJetPilot&&id===controller){a.x=player.x;a.z=player.z;a.heading=transport.yaw;a.moving=0;a.ridePose=null;continue;}const p=new THREE.Vector3(s.x,s.y,s.z).applyQuaternion(q);a.x=transport.x+p.x;a.z=transport.z+p.z;a.heading=transport.yaw;a.moving=0;a.ridePose={x:a.x,y:transport.y+p.y,z:a.z,q,scale:transport.kind==='aircraft'?(transport.mode==='balloon'?.65:.24):transport.brazilModel?(typeof brazilSeatScale==='function'?brazilSeatScale(transport.brazilModel):transport.brazilModel==='gol'?.33:transport.brazilModel==='kombi'?.40:.36):.45,seat:{...s},vehicleId:transport.id};}
   }
   function updateFamilyRemoteAircraft(dt){if(familyCarry.ride&&familyCarry.ride.owner!==sharedWorldOwnId()){const ghost=world.ghosts?.get(familyCarry.ride.owner);if(ghost?.userData.avatar)ghost.userData.avatar.visible=false;}if(!otGames.assets)return;const active=new Set();for(const[uid,p]of remotePresence){const mode=p.familyRide?.kind==='aircraft'?p.familyRide.mode:'',craftId=WORLD_CAMPAIGN_AIRCRAFT[p.familyRide?.id]?p.familyRide.id:mode,ghost=world.ghosts?.get(uid);if(!ghost||!['plane','helicopter','balloon'].includes(mode)||p.familyRide.hostUid&&p.familyRide.hostUid!==uid)continue;active.add(uid);let e=familyCarry.remoteAircraft.get(uid);if(e?.mode!==mode||e?.craftId!==craftId){if(e)otGamesDisposeGroup(e.group);const group=campaignCreateAircraft(craftId);ghost.add(group);e={group,mode,craftId};familyCarry.remoteAircraft.set(uid,e);}e.group.rotation.set(-(p.familyRide.pitch||0),0,p.familyRide.roll||0);for(const rotor of e.group.userData.rotors||[])rotor.group.rotation[rotor.axis]=animTime*rotor.speed;const rotor=e.group.getObjectByName('rotor'),tail=e.group.getObjectByName('tail');if(rotor)rotor.rotation.y=animTime*35;if(tail)tail.rotation.x=animTime*65;for(const k of['carVisual','boatVisual','remoteTool'])if(ghost.userData[k])ghost.userData[k].visible=false;const avatar=ghost.userData.avatar,pilotInFamily=familyCarry.ride?.kind==='aircraft'&&familyCarry.ride.owner===uid;if(avatar){avatar.visible=!pilotInFamily;if(!pilotInFamily){const seat=aircraftSeatOffset(mode,-1,craftId),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.familyRide.pitch,0,p.familyRide.roll,'YXZ')),position=new THREE.Vector3(seat.x,seat.y,seat.z).applyQuaternion(q);avatar.position.copy(position);avatar.quaternion.copy(q);avatar.scale.setScalar(mode==='balloon'?.65:.24);}}}for(const[uid,e]of familyCarry.remoteAircraft)if(!active.has(uid)){otGamesDisposeGroup(e.group);familyCarry.remoteAircraft.delete(uid);}}
 
